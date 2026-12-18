@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 220 14% 7%;
+    --foreground: 210 20% 96%;
+    --card: 220 13% 10%;
+    --card-foreground: 210 20% 96%;
+    --border: 220 10% 19%;
+    --input: 220 10% 19%;
+    --ring: 160 84% 39%;
+    --primary: 160 84% 39%;
+    --primary-foreground: 160 100% 5%;
+    --secondary: 220 12% 15%;
+    --secondary-foreground: 210 20% 96%;
+    --muted: 220 12% 13%;
+    --muted-foreground: 215 12% 63%;
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 38 100% 8%;
+  }
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground antialiased; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
+  h1, h2, h3 { @apply tracking-tight; }
+  ::selection { background: hsl(var(--primary) / 0.3); }
+}

@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// The blockchain is authoritative for ownership, balances, allocations and lifecycle.
+// Nothing here is a balance, a decision, or a secret. No private keys, seed phrases, plaintext or CIDs.
+
+model WalletIdentity {
+  id            String                  @id @default(cuid())
+  address       String                  @unique // lowercase 0x address
+  createdAt     DateTime                @default(now())
+  lastSeenAt    DateTime                @default(now())
+  sessions      Session[]
+  preference    NotificationPreference?
+  verifications EmailVerification[]
+  notifications NotificationLog[]
+}
+
+model Session {
+  id         String         @id @default(cuid())
+  tokenHash  String         @unique // sha256 of the random session token; the token itself is never stored
+  csrfToken  String
+  walletId   String
+  wallet     WalletIdentity @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  createdAt  DateTime       @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  @@index([walletId])
+  @@index([expiresAt])
+}
+
+model AuthNonce {
+  nonce     String    @id
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  @@index([expiresAt])
+}
+
+model Vault {
+  id                String             @id @default(cuid())
+  chainId           Int
+  address           String // lowercase
+  factoryAddress    String // lowercase
+  ownerAddress      String // lowercase; vault ownership never changes on-chain
+  profile           String // PRODUCTION | DEMO
+  label             String?
+  createdBlock      BigInt
+  createdTxHash     String
+  createdAt         DateTime           @default(now())
+  beneficiaryLabels BeneficiaryLabel[]
+  legacy            LegacyMetadata[]
+  notifications     NotificationLog[]
+
+  @@unique([chainId, address])
+  @@index([ownerAddress])
+  @@index([createdBlock])
+}
+
+model BeneficiaryLabel {
+  id          String   @id @default(cuid())
+  vaultId     String
+  vault       Vault    @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  address     String
+  displayName String
+  updatedAt   DateTime @updatedAt
+
+  @@unique([vaultId, address])
+}
+
+model NotificationPreference {
+  id               String         @id @default(cuid())
+  walletId         String         @unique
+  wallet           WalletIdentity @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  email            String?
+  emailVerifiedAt  DateTime?
+  enableReminders  Boolean        @default(true)
+  enableLifecycle  Boolean        @default(true)
+  enableClaims     Boolean        @default(true)
+  updatedAt        DateTime       @updatedAt
+}
+
+model EmailVerification {
+  id        String         @id @default(cuid())
+  walletId  String
+  wallet    WalletIdentity @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  email     String
+  tokenHash String         @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  @@index([walletId])
+}
+
+model NotificationLog {
+  id        String         @id @default(cuid())
+  walletId  String
+  wallet    WalletIdentity @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  vaultId   String
+  vault     Vault          @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  kind      String
+  dedupeKey String
+  status    String         @default("QUEUED") // QUEUED | SENT | SKIPPED | FAILED
+  attempts  Int            @default(0)
+  lastError String?
+  createdAt DateTime       @default(now())
+  sentAt    DateTime?
+
+  @@unique([walletId, vaultId, kind, dedupeKey])
+  @@index([status])
+}
+
+model IndexedEvent {
+  id             String   @id @default(cuid())
+  chainId        Int
+  blockNumber    BigInt
+  blockHash      String
+  txHash         String
+  logIndex       Int
+  emitter        String
+  vaultAddress   String?
+  name           String
+  args           Json
+  blockTimestamp DateTime
+  createdAt      DateTime @default(now())
+
+  @@unique([chainId, txHash, logIndex])
+  @@index([vaultAddress, blockNumber])
+  @@index([chainId, blockNumber])
+}
+
+model IndexerCheckpoint {
+  name               String   @id
+  chainId            Int
+  lastProcessedBlock BigInt
+  updatedAt          DateTime @updatedAt
+}
+
+model IndexedBlock {
+  chainId    Int
+  number     BigInt
+  hash       String
+  parentHash String
+
+  @@id([chainId, number])
+}
+
+model ReorgLog {
+  id                 String   @id @default(cuid())
+  chainId            Int
+  detectedAt         DateTime @default(now())
+  forkPoint          BigInt
+  previousCheckpoint BigInt
+  depth              Int
+}
+
+model LegacyMetadata {
+  id           String   @id @default(cuid())
+  vaultId      String
+  vault        Vault    @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  sequence     Int
+  commitment   String
+  manifestHash String? // not secret; set by the owner after the backend verifies it against the on-chain commitment
+  label        String?
+  createdBlock BigInt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([vaultId, sequence])
+}

@@ -1,0 +1,34 @@
+{
+  "chainId": 31337,
+  "network": "hardhat",
+  "deployedAt": "2026-12-18T19:56:25.754Z",
+  "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "compiler": {
+    "solidityVersion": "0.8.34",
+    "evmVersion": "cancun",
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    }
+  },
+  "supportedTokens": [
+    "0x5FbDB2315678afecb367f032d93F642f64180aa3"
+  ],
+  "contracts": {
+    "productionFactory": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+    "productionFactoryTx": "0x8926ff4274204328dac78bdb50b831548d4b8ec4a8c073c93f075b96cffbe819",
+    "productionFactoryBlock": 2,
+    "productionVaultImplementation": "0xCafac3dD18aC6c6e92c921884f9E4176737C052c",
+    "productionLegacyManager": "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
+    "productionLegacyManagerTx": "0x7a91b750acec49673540950799263e13d0fef4dbd3c7d08c8cc9e56b3fd2b11f",
+    "productionLegacyManagerBlock": 3,
+    "demoFactory": "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9",
+    "demoFactoryTx": "0x5fa9e116d7709f0b201c578d47de2fe7aa03e134a1fad8b7b85a8b9ac04e3f33",
+    "demoFactoryBlock": 4,
+    "demoVaultImplementation": "0xd8058efe0198ae9dD7D563e1b4938Dcbc86A1F81",
+    "demoLegacyManager": "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9",
+    "demoLegacyManagerTx": "0x14634e43755b4fe48037ef40e36122202bd652fc9e088562fa03aa0af2bb3f97",
+    "demoLegacyManagerBlock": 5,
+    "mockToken": "0x5FbDB2315678afecb367f032d93F642f64180aa3"
+  }
+}

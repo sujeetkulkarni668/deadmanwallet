@@ -1,0 +1,36 @@
+{
+  "name": "deadmans-wallet-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DeadMan's Wallet smart contracts (Hardhat 3). Testnet portfolio project. Not audited.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.10.0"
+  },
+  "scripts": {
+    "build": "hardhat build",
+    "clean": "hardhat clean",
+    "test": "hardhat test",
+    "test:solidity": "hardhat test solidity",
+    "test:mocha": "hardhat test mocha",
+    "size": "node scripts/check-size.mjs",
+    "test:static": "node --test scripts/static-checks.test.mjs",
+    "deploy:local": "hardhat run scripts/deploy.ts",
+    "deploy:sepolia": "hardhat run scripts/deploy.ts --network sepolia",
+    "verify:local": "hardhat run scripts/verify-deployment.ts",
+    "verify:sepolia": "hardhat run scripts/verify-deployment.ts --network sepolia",
+    "export-abis": "node scripts/export-abis.mjs",
+    "check-abi": "node scripts/check-abi-sync.mjs"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox-mocha-ethers": "4.0.0",
+    "@types/node": "26.6.12",
+    "forge-std": "github:foundry-rs/forge-std#v1.16.2",
+    "hardhat": "3.25.0",
+    "typescript": "7.1.2"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.6.1"
+  }
+}
