@@ -16,7 +16,7 @@ export function useReadProvider(): Provider | null {
   const { browserProvider, chainId } = useWallet();
   return useMemo(() => {
     if (RPC_URL) {
-      sharedRpc ??= new JsonRpcProvider(RPC_URL, CHAIN_ID, { staticNetwork: true });
+      sharedRpc ??= new JsonRpcProvider(RPC_URL, CHAIN_ID, { staticNetwork: true, batchMaxCount: 1 });
       return sharedRpc;
     }
     return browserProvider && chainId === CHAIN_ID ? browserProvider : null;

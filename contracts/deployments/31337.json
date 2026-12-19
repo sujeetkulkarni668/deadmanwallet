@@ -1,7 +1,7 @@
 {
   "chainId": 31337,
   "network": "hardhat",
-  "deployedAt": "2026-12-18T19:56:25.754Z",
+  "deployedAt": "2026-12-19T19:30:12.750Z",
   "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   "compiler": {
     "solidityVersion": "0.8.34",

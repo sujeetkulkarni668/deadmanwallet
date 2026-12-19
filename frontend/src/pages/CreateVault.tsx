@@ -31,7 +31,7 @@ export default function CreateVault() {
   const [key, setKey] = useState("PRODUCTION");
   if (key !== profile) { setKey(profile); setT({ ...DEFAULTS[profile] }); }
 
-  const units: Unit[] = profile === "DEMO" ? ["minutes", "hours", "days"] : ["days"];
+  const units: Unit[] = profile === "DEMO" ? ["minutes", "seconds"] : ["days"];
   const errors = useMemo(
     () => (model.data ? validateTimings({ checkInInterval: t.i, warningWindow: t.w, gracePeriod: t.g, challengePeriod: t.c }, model.data.bounds) : []),
     [t, model.data],
@@ -75,17 +75,17 @@ export default function CreateVault() {
       {wallet.status !== "connected" && <Notice variant="info">Connect your wallet to create a vault.</Notice>}
 
       {demo && production && (
-        <Section title="Profile" description="Production is the default. The demo profile exists only so the whole lifecycle can be shown in minutes.">
+        <Section title="Profile" description="Production is the default. Test uses timings in minutes or seconds and is only applicable for testing.">
           <div className="flex flex-wrap gap-2">
-            <Button variant={!useDemo ? "default" : "outline"} onClick={() => { setUseDemo(false); setConfirmDemo(false); }}>Production profile</Button>
-            <Button variant={useDemo ? "default" : "outline"} onClick={() => setUseDemo(true)}>Demo profile (test timings)</Button>
+            <Button variant={!useDemo ? "default" : "outline"} onClick={() => { setUseDemo(false); setConfirmDemo(false); }}>Production</Button>
+            <Button variant={useDemo ? "default" : "outline"} onClick={() => setUseDemo(true)}>Test</Button>
           </div>
         </Section>
       )}
       {profile === "DEMO" && (
-        <Notice variant="warning" title="Demo profile">
-          Timings are measured in minutes. This is for demonstrations on test networks only and is not a production security configuration.
-          <label className="mt-2 flex items-start gap-2"><input type="checkbox" className="mt-1" checked={confirmDemo} onChange={(e) => setConfirmDemo(e.target.checked)} /><span>I understand this is a demo vault with test timings.</span></label>
+        <Notice variant="warning" title="Test profile">
+          All timings (check-in interval, warning window, grace period, and final challenge) are in minutes or seconds. This is only applicable for testing and is not a production security configuration.
+          <label className="mt-2 flex items-start gap-2"><input type="checkbox" className="mt-1" checked={confirmDemo} onChange={(e) => setConfirmDemo(e.target.checked)} /><span>I understand this is a Test vault with short test timings.</span></label>
         </Notice>
       )}
 

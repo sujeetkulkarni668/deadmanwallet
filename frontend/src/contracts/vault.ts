@@ -184,7 +184,7 @@ export async function readVault(provider: Provider, address: string): Promise<Va
     },
     bounds: { minInterval: Number(bounds.minInterval), minWarning: Number(bounds.minWarning), minGrace: Number(bounds.minGrace), minChallenge: Number(bounds.minChallenge) },
     beneficiaries: ben.accounts.map((a, i) => ({ address: a, bps: Number(ben.shares[i] ?? 0n) })),
-    guardians, threshold: Number(threshold), reviewRound, approvals: Number(approvals), quorumReachedAt: Number(quorum),
+    guardians: [...guardians], threshold: Number(threshold), reviewRound, approvals: Number(approvals), quorumReachedAt: Number(quorum),
     guardianConfigValid: configValid, ethBalance, ethSnapshot, ethClaimedTotal, tokens,
     blockTimestamp: block ? block.timestamp : Math.floor(Date.now() / 1000),
     fetchedAtMs: Date.now(),

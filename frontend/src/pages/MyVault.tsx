@@ -129,7 +129,7 @@ function TimingsEditor({ ctx, onStart }: { ctx: VaultCtx; onStart: ReturnType<ty
   const { model } = ctx;
   const c = useSignerContracts();
   const [t, setT] = useState({ i: model.timings.checkInInterval, w: model.timings.warningWindow, g: model.timings.gracePeriod, c: model.timings.challengePeriod });
-  const units: Unit[] = model.profile === "DEMO" ? ["minutes", "hours", "days"] : ["days"];
+  const units: Unit[] = model.profile === "DEMO" ? ["minutes", "seconds"] : ["days"];
   const errors = validateTimings({ checkInInterval: t.i, warningWindow: t.w, gracePeriod: t.g, challengePeriod: t.c }, model.bounds);
   const next = { checkInInterval: BigInt(t.i), warningWindow: BigInt(t.w), gracePeriod: BigInt(t.g), challengePeriod: BigInt(t.c) };
 

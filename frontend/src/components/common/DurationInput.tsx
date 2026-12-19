@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Input, Label } from "@/components/ui/input";
 
-export type Unit = "days" | "hours" | "minutes";
-const SECONDS: Record<Unit, number> = { days: 86_400, hours: 3_600, minutes: 60 };
+export type Unit = "days" | "hours" | "minutes" | "seconds";
+const SECONDS: Record<Unit, number> = { days: 86_400, hours: 3_600, minutes: 60, seconds: 1 };
 
 /** Pick the largest unit that divides the value exactly, so a stored value is shown without loss. */
 export function bestUnit(seconds: number, allowed: Unit[]): { amount: string; unit: Unit } {
