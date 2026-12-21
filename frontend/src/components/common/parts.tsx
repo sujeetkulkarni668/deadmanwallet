@@ -1,13 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/cn";
+import { getReadProvider } from "@/contracts/simpleClient";
 import { explorerAddress, explorerTx } from "@/contracts/config";
-import { shortAddress } from "@/utils/format";
+import { formatUnitsStr, shortAddress } from "@/utils/format";
 import { STAGE_LABEL, type Severity } from "@/utils/stage";
+import { useWallet } from "@/wallet/WalletContext";
 
 export const explorerLinkNote = "Opens in Sepolia Etherscan";
 
@@ -18,6 +21,47 @@ export function useNow(): number {
     return () => clearInterval(id);
   }, []);
   return now;
+}
+
+export function useWalletEthBalance(): string | null {
+  const w = useWallet();
+  const provider = getReadProvider(w.browserProvider);
+  const q = useQuery({
+    queryKey: ["wallet-eth-balance", w.address],
+    enabled: Boolean(provider && w.address),
+    queryFn: async () => provider!.getBalance(w.address!),
+    refetchInterval: 15_000,
+  });
+  return q.data !== undefined ? `${formatUnitsStr(q.data, 18, 4)} ETH` : null;
+}
+
+export function StageProgress({ stage }: { stage: number }) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {STAGE_LABEL.map((label, idx) => {
+          const done = idx < stage;
+          const active = idx === stage;
+          return (
+            <div key={label} className="flex flex-col gap-1.5">
+              <div
+                className={`h-1.5 rounded-full ${
+                  active ? "bg-primary" : done ? "bg-primary/60" : "bg-secondary"
+                }`}
+              />
+              <span
+                className={`text-xs ${
+                  active ? "font-semibold text-primary" : done ? "text-foreground" : "text-muted-foreground"
+                }`}
+              >
+                {idx + 1}. {label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {

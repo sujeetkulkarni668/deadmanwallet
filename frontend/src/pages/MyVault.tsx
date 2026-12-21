@@ -5,7 +5,7 @@ import { getAddress, isAddress, parseEther } from "ethers";
 import { Copy, Check, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { AddressLink, ErrorBlock, LoadingBlock, Notice, PageHeader, Row, Section, StageBadge, Stat, TxLink, useNow } from "@/components/common/parts";
+import { AddressLink, ErrorBlock, LoadingBlock, Notice, PageHeader, Row, Section, StageBadge, StageProgress, Stat, TxLink, useNow } from "@/components/common/parts";
 import { CONTRACT_ADDRESS } from "@/contracts/config";
 import { fetchVault, fetchVaultEvents, getReadProvider, walletContract } from "@/contracts/simpleClient";
 import { describeError } from "@/utils/errors";
@@ -125,6 +125,8 @@ export default function MyVault() {
           </span>
         </Notice>
       )}
+
+      <StageProgress stage={v.stage} />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <Stat label="ETH balance" value={`${formatUnitsStr(v.ethBalance, 18)} ETH`} />
