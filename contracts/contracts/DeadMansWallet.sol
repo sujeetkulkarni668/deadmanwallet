@@ -39,6 +39,8 @@ contract DeadMansWallet {
 
     // vaultId => beneficiary => allocation in basis points (100% = 10_000)
     mapping(uint256 => mapping(address => uint16)) public bpsOf;
+    // vaultId => beneficiary => display name
+    mapping(uint256 => mapping(address => string)) public nameOf;
     // vaultId => beneficiary => already claimed
     mapping(uint256 => mapping(address => bool)) public hasClaimed;
 
@@ -76,6 +78,7 @@ contract DeadMansWallet {
         uint64 warningWindow,
         uint64 gracePeriod,
         address[] calldata beneficiaries,
+        string[] calldata names,
         uint16[] calldata bps
     ) external payable returns (uint256 vaultId) {
         require(checkInInterval > 0 && warningWindow > 0 && gracePeriod > 0, "Zero timing");
@@ -92,7 +95,7 @@ contract DeadMansWallet {
         _vaultsOf[msg.sender].push(vaultId);
         emit VaultCreated(vaultId, msg.sender);
 
-        _applyBeneficiaries(vaultId, beneficiaries, bps);
+        _applyBeneficiaries(vaultId, beneficiaries, names, bps);
 
         if (msg.value > 0) {
             v.ethBalance = msg.value;
@@ -118,22 +121,23 @@ contract DeadMansWallet {
 
     // ------------------------------------------------------------------ Beneficiaries & Check-In
 
-    function setBeneficiaries(uint256 vaultId, address[] calldata addrs, uint16[] calldata bps)
+    function setBeneficiaries(uint256 vaultId, address[] calldata addrs, string[] calldata names, uint16[] calldata bps)
         external
         onlyOwner(vaultId)
         notExecuted(vaultId)
     {
         Stage st = stageOf(vaultId);
         require(st == Stage.ACTIVE || st == Stage.WARNING, "Locked in current stage");
-        _applyBeneficiaries(vaultId, addrs, bps);
+        _applyBeneficiaries(vaultId, addrs, names, bps);
     }
 
-    function _applyBeneficiaries(uint256 vaultId, address[] calldata addrs, uint16[] calldata bps) private {
-        require(addrs.length > 0 && addrs.length == bps.length && addrs.length <= 10, "Need 1-10 beneficiaries");
+    function _applyBeneficiaries(uint256 vaultId, address[] calldata addrs, string[] calldata names, uint16[] calldata bps) private {
+        require(addrs.length > 0 && addrs.length == bps.length && addrs.length == names.length && addrs.length <= 10, "Need 1-10 beneficiaries");
 
         Vault storage v = _vaults[vaultId];
         for (uint256 i = 0; i < v.beneficiaries.length; i++) {
             delete bpsOf[vaultId][v.beneficiaries[i]];
+            delete nameOf[vaultId][v.beneficiaries[i]];
         }
         delete v.beneficiaries;
 
@@ -143,6 +147,7 @@ contract DeadMansWallet {
             require(b != address(0) && b != v.owner, "Invalid beneficiary");
             require(bpsOf[vaultId][b] == 0 && bps[i] > 0, "Duplicate or zero share");
             bpsOf[vaultId][b] = bps[i];
+            nameOf[vaultId][b] = names[i];
             v.beneficiaries.push(b);
             if (!_listedForBeneficiary[b][vaultId]) {
                 _listedForBeneficiary[b][vaultId] = true;
@@ -230,11 +235,13 @@ contract DeadMansWallet {
         });
     }
 
-    function getBeneficiaries(uint256 vaultId) external view returns (address[] memory addrs, uint16[] memory shares) {
+    function getBeneficiaries(uint256 vaultId) external view returns (address[] memory addrs, string[] memory names, uint16[] memory shares) {
         Vault storage v = _vaults[vaultId];
         addrs = v.beneficiaries;
+        names = new string[](addrs.length);
         shares = new uint16[](addrs.length);
         for (uint256 i = 0; i < addrs.length; i++) {
+            names[i] = nameOf[vaultId][addrs[i]];
             shares[i] = bpsOf[vaultId][addrs[i]];
         }
     }

@@ -80,7 +80,7 @@ function ClaimCard({
         </div>
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Your share" value={entry ? bpsToPercent(entry.bps) : "Not listed"} />
+          <Stat label="Your share" value={entry ? bpsToPercent(entry.bps) : "Not listed"} hint={entry?.name ? `Beneficiary: ${entry.name}` : undefined} />
           <Stat
             label="Claimable ETH"
             value={claimed ? "Claimed" : `${formatUnitsStr(claimable, 18)} ETH`}

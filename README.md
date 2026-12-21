@@ -12,9 +12,9 @@ A simple, single-contract Ethereum Sepolia digital inheritance dApp (`DeadMansWa
 |---|---|
 | Network | Ethereum Sepolia |
 | Chain ID | `11155111` |
-| Contract (`DeadMansWallet.sol`) | [`0xBe8Eeb655892523aA70AC2C3A61D7f7E5B91A455`](https://sepolia.etherscan.io/address/0xBe8Eeb655892523aA70AC2C3A61D7f7E5B91A455) |
-| Deployment Transaction | [`0x4ace6caaaee1b6c2cf4a9a83772496b1621d4ff60b7b243838c04247e8922737`](https://sepolia.etherscan.io/tx/0x4ace6caaaee1b6c2cf4a9a83772496b1621d4ff60b7b243838c04247e8922737) |
-| Deployment Block | `12384983` |
+| Contract (`DeadMansWallet.sol`) | [`0x6BF8455e4fAb5387b98959A8ab7d5B304Ecd60A4`](https://sepolia.etherscan.io/address/0x6BF8455e4fAb5387b98959A8ab7d5B304Ecd60A4) |
+| Deployment Transaction | [`0x62fb86753009f65bbd31f7563aced4af6dc6f7a0c266b67d63044386321b63aa`](https://sepolia.etherscan.io/tx/0x62fb86753009f65bbd31f7563aced4af6dc6f7a0c266b67d63044386321b63aa) |
+| Deployment Block | `12385251` |
 | Solidity Version | `0.8.24` (compiled with `solc 0.8.34`) |
 
 ---
@@ -46,7 +46,7 @@ A simple, single-contract Ethereum Sepolia digital inheritance dApp (`DeadMansWa
    npm --prefix frontend install
    ```
 2. **Configure environment:**
-   Copy `frontend/.env.example` to `frontend/.env` (already pre-configured for Sepolia `0xBe8Eeb655892523aA70AC2C3A61D7f7E5B91A455`).
+   Copy `frontend/.env.example` to `frontend/.env` (already pre-configured for Sepolia `0x6BF8455e4fAb5387b98959A8ab7d5B304Ecd60A4`).
 3. **Run the frontend:**
    ```bash
    cd frontend

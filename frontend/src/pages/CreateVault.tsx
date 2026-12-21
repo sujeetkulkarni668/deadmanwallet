@@ -24,8 +24,8 @@ export default function CreateVault() {
   const [mode, setMode] = useState<"PRODUCTION" | "TEST">("PRODUCTION");
   const [t, setT] = useState({ ...DEFAULTS.PRODUCTION });
   const [ethDeposit, setEthDeposit] = useState("");
-  const [benRows, setBenRows] = useState<{ address: string; percent: string }[]>([
-    { address: "", percent: "100" },
+  const [benRows, setBenRows] = useState<{ name: string; address: string; percent: string }[]>([
+    { name: "", address: "", percent: "100" },
   ]);
   const [busy, setBusy] = useState(false);
   const [pendingHash, setPendingHash] = useState<string | null>(null);
@@ -80,8 +80,9 @@ export default function CreateVault() {
       const signer = await wallet.getSigner();
       const c = walletContract(signer);
       const addrs = benRows.map((r) => getAddress(r.address.trim()));
+      const names = benRows.map((r) => r.name.trim());
       const bps = benRows.map((r) => Math.round(Number(r.percent) * 100));
-      const tx = await c.createVault(BigInt(t.i), BigInt(t.w), BigInt(t.g), addrs, bps, { value: depositWei });
+      const tx = await c.createVault(BigInt(t.i), BigInt(t.w), BigInt(t.g), addrs, names, bps, { value: depositWei });
       setPendingHash(tx.hash);
       const rcpt = await tx.wait(1);
       const iface = new Interface(DEAD_MANS_WALLET_ABI);
@@ -131,10 +132,19 @@ export default function CreateVault() {
         {!timingsValid && <div className="mt-4"><Notice variant="destructive">All timings must be &gt; 0 and Warning window must be shorter than Check-in interval.</Notice></div>}
       </Section>
 
-      <Section title="Beneficiaries" description={`Add 1 to 10 beneficiary wallet addresses. Total allocation must equal 100% (currently ${totalPct.toFixed(0)}%).`}>
+      <Section title="Beneficiaries" description={`Add 1 to 10 beneficiaries with a name, wallet address, and share. Total must equal 100% (currently ${totalPct.toFixed(0)}%).`}>
         <div className="space-y-3">
           {benRows.map((r, i) => (
-            <div key={i} className="grid gap-2 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
+            <div key={i} className="grid gap-2 sm:grid-cols-[11rem_1fr_7rem_auto] sm:items-end">
+              <div>
+                <Label htmlFor={`ben-name-${i}`}>Name</Label>
+                <Input
+                  id={`ben-name-${i}`}
+                  placeholder="e.g. Alice"
+                  value={r.name}
+                  onChange={(e) => setBenRows((rows) => rows.map((row, j) => (j === i ? { ...row, name: e.target.value } : row)))}
+                />
+              </div>
               <div>
                 <Label htmlFor={`ben-addr-${i}`}>Beneficiary {i + 1} address</Label>
                 <Input
@@ -167,7 +177,7 @@ export default function CreateVault() {
           <Button
             variant="outline"
             disabled={benRows.length >= 10}
-            onClick={() => setBenRows((rows) => [...rows, { address: "", percent: "" }])}
+            onClick={() => setBenRows((rows) => [...rows, { name: "", address: "", percent: "" }])}
           >
             <Plus className="h-4 w-4" /> Add beneficiary
           </Button>

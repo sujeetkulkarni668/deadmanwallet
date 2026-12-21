@@ -42,14 +42,14 @@ export default function MyVault() {
   const [txMsg, setTxMsg] = useState<{ kind: "info" | "destructive"; text: string; hash?: string; area?: "lifecycle" | "funds" | "beneficiaries" } | null>(null);
   const [ethIn, setEthIn] = useState("");
   const [ethOut, setEthOut] = useState("");
-  const [benRows, setBenRows] = useState<{ address: string; percent: string }[]>([]);
+  const [benRows, setBenRows] = useState<{ name: string; address: string; percent: string }[]>([]);
   const [dirtyBen, setDirtyBen] = useState(false);
 
   const v = q.data;
 
   useEffect(() => {
     if (!v) return;
-    if (!dirtyBen) setBenRows(v.beneficiaries.map((b) => ({ address: b.address, percent: String(b.bps / 100) })));
+    if (!dirtyBen) setBenRows(v.beneficiaries.map((b) => ({ name: b.name, address: b.address, percent: String(b.bps / 100) })));
   }, [v, dirtyBen]);
 
   if (!vaultId) return <ErrorBlock message="Invalid vault ID." />;
@@ -101,8 +101,9 @@ export default function MyVault() {
 
   const saveBeneficiaries = () => {
     const addrs = benRows.map((r) => getAddress(r.address.trim()));
+    const names = benRows.map((r) => r.name.trim());
     const bps = benRows.map((r) => Math.round(Number(r.percent) * 100));
-    void runTx("Beneficiaries updated", "beneficiaries", async () => walletContract(await wallet.getSigner()).setBeneficiaries(vaultId, addrs, bps), () => setDirtyBen(false));
+    void runTx("Beneficiaries updated", "beneficiaries", async () => walletContract(await wallet.getSigner()).setBeneficiaries(vaultId, addrs, names, bps), () => setDirtyBen(false));
   };
 
   const totalPct = benRows.reduce((acc, r) => acc + (Number(r.percent) || 0), 0);
@@ -227,7 +228,8 @@ export default function MyVault() {
       <Section title="Beneficiaries" description="Percentages must total 100%. Editable while Active or Warning.">
         <div className="space-y-2">
           {benRows.map((r, i) => (
-            <div key={i} className="grid gap-2 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
+            <div key={i} className="grid gap-2 sm:grid-cols-[11rem_1fr_7rem_auto] sm:items-end">
+              <div><Label htmlFor={`b-n-${i}`}>Name</Label><Input id={`b-n-${i}`} placeholder="e.g. Alice" value={r.name} disabled={!canConfig} onChange={(e) => { setDirtyBen(true); setBenRows((x) => x.map((row, j) => (j === i ? { ...row, name: e.target.value } : row))); }} /></div>
               <div><Label htmlFor={`b-a-${i}`}>Address</Label><Input id={`b-a-${i}`} className="font-mono" value={r.address} disabled={!canConfig} onChange={(e) => { setDirtyBen(true); setBenRows((x) => x.map((row, j) => (j === i ? { ...row, address: e.target.value } : row))); }} /></div>
               <div><Label htmlFor={`b-p-${i}`}>Percent (%)</Label><Input id={`b-p-${i}`} value={r.percent} disabled={!canConfig} onChange={(e) => { setDirtyBen(true); setBenRows((x) => x.map((row, j) => (j === i ? { ...row, percent: e.target.value } : row))); }} /></div>
               {canConfig && benRows.length > 1 && <Button variant="ghost" size="icon" onClick={() => { setDirtyBen(true); setBenRows((x) => x.filter((_, j) => j !== i)); }}><Trash2 className="h-4 w-4" /></Button>}
@@ -236,7 +238,7 @@ export default function MyVault() {
         </div>
         {canConfig && (
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => { setDirtyBen(true); setBenRows((x) => [...x, { address: "", percent: "" }]); }}><Plus className="h-4 w-4" /> Add beneficiary</Button>
+            <Button variant="outline" onClick={() => { setDirtyBen(true); setBenRows((x) => [...x, { name: "", address: "", percent: "" }]); }}><Plus className="h-4 w-4" /> Add beneficiary</Button>
             <Button disabled={busy || !dirtyBen || !benValid} onClick={saveBeneficiaries}>Save beneficiaries</Button>
           </div>
         )}

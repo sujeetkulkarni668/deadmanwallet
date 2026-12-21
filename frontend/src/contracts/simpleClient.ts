@@ -13,7 +13,7 @@ export interface SimpleVault {
   ethBalance: bigint;
   ethSnapshot: bigint;
   stage: number;
-  beneficiaries: { address: string; bps: number }[];
+  beneficiaries: { address: string; name: string; bps: number }[];
 }
 
 export interface SimpleEvent {
@@ -54,18 +54,19 @@ export interface DeadMansWalletContract {
     ethSnapshot: bigint;
     stage: bigint;
   }>;
-  getBeneficiaries(vaultId: bigint): Promise<{ addrs: string[]; shares: bigint[] }>;
+  getBeneficiaries(vaultId: bigint): Promise<{ addrs: string[]; names: string[]; shares: bigint[] }>;
   createVault(
     i: bigint,
     w: bigint,
     g: bigint,
     beneficiaries: string[],
+    names: string[],
     bps: number[],
     opts?: { value: bigint },
   ): Promise<TxResp>;
   deposit(vaultId: bigint, opts: { value: bigint }): Promise<TxResp>;
   withdraw(vaultId: bigint, amount: bigint): Promise<TxResp>;
-  setBeneficiaries(vaultId: bigint, addrs: string[], bps: number[]): Promise<TxResp>;
+  setBeneficiaries(vaultId: bigint, addrs: string[], names: string[], bps: number[]): Promise<TxResp>;
   checkIn(vaultId: bigint): Promise<TxResp>;
   claim(vaultId: bigint): Promise<TxResp>;
 }
@@ -91,7 +92,11 @@ export async function fetchVault(provider: Provider, vaultId: bigint): Promise<S
     ethBalance: v.ethBalance,
     ethSnapshot: v.ethSnapshot,
     stage: Number(v.stage),
-    beneficiaries: (ben.addrs as string[]).map((a, i) => ({ address: a, bps: Number(ben.shares[i] ?? 0) })),
+    beneficiaries: (ben.addrs as string[]).map((a, i) => ({
+      address: a,
+      name: (ben.names?.[i] as string | undefined) ?? "",
+      bps: Number(ben.shares[i] ?? 0),
+    })),
   };
 }
 

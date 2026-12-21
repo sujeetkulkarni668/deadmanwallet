@@ -7,9 +7,9 @@ export const NETWORK_NAME = "Sepolia";
 export const RPC_URL = (env.VITE_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com").trim();
 export const EXPLORER_URL = (env.VITE_EXPLORER_URL ?? "https://sepolia.etherscan.io").replace(/\/$/, "");
 
-const rawContract = (env.VITE_CONTRACT_ADDRESS ?? "0xBe8Eeb655892523aA70AC2C3A61D7f7E5B91A455").trim();
+const rawContract = (env.VITE_CONTRACT_ADDRESS ?? "0x6BF8455e4fAb5387b98959A8ab7d5B304Ecd60A4").trim();
 export const CONTRACT_ADDRESS = isAddress(rawContract) ? getAddress(rawContract) : "";
-export const DEPLOY_BLOCK = Number(env.VITE_DEPLOY_BLOCK ?? 12384983);
+export const DEPLOY_BLOCK = Number(env.VITE_DEPLOY_BLOCK ?? 12385251);
 
 export const CONFIG_PROBLEMS: string[] = [
   ...(RPC_URL ? [] : ["VITE_RPC_URL is not set."]),

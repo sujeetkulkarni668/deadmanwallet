@@ -21,12 +21,15 @@ describe("DeadMansWallet (Single-Contract Simple Version)", function () {
       15,
       30,
       [ben1.address, ben2.address],
+      ["Alice", "Bob"],
       [6000, 4000],
       { value: ethers.parseEther("2.0") },
     );
     const vaultId = 1n;
 
     expect(await wallet.stageOf(vaultId)).to.equal(0n); // ACTIVE
+    const benData = await wallet.getBeneficiaries(vaultId);
+    expect(benData.names).to.deep.equal(["Alice", "Bob"]);
     expect(await wallet.getVaultsForBeneficiary(ben1.address)).to.deep.equal([1n]);
     expect(await wallet.getVaultsForBeneficiary(ben2.address)).to.deep.equal([1n]);
     expect(await wallet.getVaultsForBeneficiary(outsider.address)).to.deep.equal([]);
@@ -70,10 +73,10 @@ describe("DeadMansWallet (Single-Contract Simple Version)", function () {
     const { ethers, wallet, owner, ben1, ben2, ben3, outsider } = await deploy();
 
     await expect(
-      wallet.connect(owner).createVault(60, 15, 30, [ben1.address], [5000]),
+      wallet.connect(owner).createVault(60, 15, 30, [ben1.address], ["Alice"], [5000]),
     ).to.be.revertedWith("Total must be 100%");
 
-    await wallet.connect(owner).createVault(60, 15, 30, [ben1.address], [10000]);
+    await wallet.connect(owner).createVault(60, 15, 30, [ben1.address], ["Alice"], [10000]);
     await wallet.connect(owner).deposit(1n, { value: ethers.parseEther("1.0") });
 
     await expect(wallet.connect(outsider).withdraw(1n, ethers.parseEther("0.5"))).to.be.revertedWith("Not vault owner");
@@ -82,7 +85,7 @@ describe("DeadMansWallet (Single-Contract Simple Version)", function () {
     expect((await wallet.getVault(1n)).ethBalance).to.equal(ethers.parseEther("0.6"));
 
     // Replace ben1 with ben2 + ben3
-    await wallet.connect(owner).setBeneficiaries(1n, [ben2.address, ben3.address], [5000, 5000]);
+    await wallet.connect(owner).setBeneficiaries(1n, [ben2.address, ben3.address], ["Bob", "Charlie"], [5000, 5000]);
     expect(await wallet.getVaultsForBeneficiary(ben1.address)).to.deep.equal([]);
     expect(await wallet.getVaultsForBeneficiary(ben2.address)).to.deep.equal([1n]);
     expect(await wallet.getVaultsForBeneficiary(ben3.address)).to.deep.equal([1n]);
