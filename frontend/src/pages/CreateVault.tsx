@@ -89,7 +89,7 @@ export default function CreateVault() {
         try {
           const parsed = iface.parseLog({ topics: [...log.topics], data: log.data });
           if (parsed?.name === "VaultCreated") {
-            navigate(`/vault/${String(parsed.args.vaultId)}`);
+            navigate(`/vault/${String(parsed.args.vaultId)}?created=1&tx=${tx.hash}`);
             return;
           }
         } catch {

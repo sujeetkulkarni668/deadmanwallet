@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getAddress, isAddress, parseEther } from "ethers";
 import { Copy, Check, Plus, Trash2 } from "lucide-react";
@@ -15,6 +15,9 @@ import { useWallet } from "@/wallet/WalletContext";
 
 export default function MyVault() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const justCreated = searchParams.get("created") === "1";
+  const createdTx = searchParams.get("tx");
   const vaultId = id && /^\d+$/.test(id) ? BigInt(id) : null;
   const wallet = useWallet();
   const qc = useQueryClient();
@@ -124,6 +127,32 @@ export default function MyVault() {
             {txMsg.hash && <TxLink hash={txMsg.hash} />}
           </span>
         </Notice>
+      )}
+
+      {justCreated && (
+        <div className="rounded-lg border border-primary/40 bg-primary/10 p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-semibold text-primary">Vault #{v.vaultId.toString()} Created on Sepolia</div>
+            <Button size="sm" variant="ghost" onClick={() => setSearchParams({})}>Dismiss</Button>
+          </div>
+          <p className="text-sm text-muted-foreground">Share this claim link with your beneficiaries so they can view and claim their share when unlocked:</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="rounded bg-background/80 px-2.5 py-1 text-xs">{claimUrl}</code>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void navigator.clipboard.writeText(claimUrl);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+            >
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? "Copied" : "Copy claim link"}
+            </Button>
+            {createdTx && <TxLink hash={createdTx} label="Creation tx" />}
+          </div>
+        </div>
       )}
 
       <StageProgress stage={v.stage} />

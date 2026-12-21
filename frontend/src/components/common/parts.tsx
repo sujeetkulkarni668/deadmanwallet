@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, ShieldAlert } from "lucide-react";
+import { ExternalLink, ShieldAlert, Copy, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertTitle } from "@/components/ui/alert";
@@ -108,11 +108,27 @@ export function Row({ label, children }: { label: string; children: ReactNode })
 }
 
 export function AddressLink({ address, label, full }: { address: string; label?: string; full?: boolean }) {
+  const [copied, setCopied] = useState(false);
   return (
-    <a className="inline-flex items-center gap-1 font-mono text-primary hover:underline" href={explorerAddress(address)} target="_blank" rel="noreferrer noopener" title={address}>
-      {label ?? (full ? address : shortAddress(address))}
-      <ExternalLink className="h-3 w-3" aria-hidden />
-    </a>
+    <span className="inline-flex items-center gap-1.5">
+      <a className="inline-flex items-center gap-1 font-mono text-primary hover:underline" href={explorerAddress(address)} target="_blank" rel="noreferrer noopener" title={address}>
+        {label ?? (full ? address : shortAddress(address))}
+        <ExternalLink className="h-3 w-3" aria-hidden />
+      </a>
+      <button
+        type="button"
+        aria-label="Copy address"
+        title="Copy address"
+        className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+        onClick={() => {
+          void navigator.clipboard.writeText(address);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}
+      >
+        {copied ? <Check className="h-3 w-3 text-primary" /> : <Copy className="h-3 w-3" />}
+      </button>
+    </span>
   );
 }
 
