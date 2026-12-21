@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { AddressLink, EmptyState, ErrorBlock, LoadingBlock, Notice, PageHeader, Section, StageBadge, Stat, TxLink } from "@/components/common/parts";
 import { CONTRACT_ADDRESS } from "@/contracts/config";
-import { fetchVault, getReadProvider, walletContract } from "@/contracts/simpleClient";
+import { fetchVault, fetchVaultEvents, getReadProvider, walletContract } from "@/contracts/simpleClient";
 import { describeError } from "@/utils/errors";
 import { bpsToPercent, formatDuration, formatUnitsStr, sameAddress } from "@/utils/format";
 import { STAGE, describeStage, timelineOf } from "@/utils/stage";
@@ -16,10 +16,12 @@ function ClaimCard({
   vaultId,
   beneficiary,
   onTx,
+  activeTx,
 }: {
   vaultId: bigint;
   beneficiary: string;
   onTx: (label: string, vaultId: bigint) => Promise<void>;
+  activeTx?: { vaultId: bigint; kind: "info" | "destructive"; text: string; hash?: string } | null;
 }) {
   const { browserProvider, wrongNetwork } = useWallet();
   const provider = getReadProvider(browserProvider);
@@ -29,12 +31,14 @@ function ClaimCard({
     enabled: Boolean(provider && CONTRACT_ADDRESS),
     queryFn: async () => {
       const c = walletContract(provider!);
-      const [vault, claimed, claimable] = await Promise.all([
+      const [vault, claimed, claimable, events] = await Promise.all([
         fetchVault(provider!, vaultId),
         c.hasClaimed(vaultId, beneficiary),
         c.claimableAmount(vaultId, beneficiary),
+        fetchVaultEvents(provider!, vaultId),
       ]);
-      return { vault, claimed, claimable };
+      const claimedEvent = events.find((e) => e.name === "Claimed");
+      return { vault, claimed, claimable, claimedTxHash: claimedEvent?.txHash };
     },
     refetchInterval: 5_000,
   });
@@ -42,7 +46,7 @@ function ClaimCard({
   if (q.isPending) return <LoadingBlock label={`Checking Vault #${vaultId.toString()}…`} />;
   if (q.isError || !q.data) return <ErrorBlock message={describeError(q.error)} onRetry={() => void q.refetch()} />;
 
-  const { vault: v, claimed, claimable } = q.data;
+  const { vault: v, claimed, claimable, claimedTxHash } = q.data;
   const entry = v.beneficiaries.find((b) => sameAddress(b.address, beneficiary));
   const now = Math.floor(Date.now() / 1000);
   const t = timelineOf(v);
@@ -59,6 +63,8 @@ function ClaimCard({
   });
 
   const canClaim = Boolean(entry) && !claimed && claimable > 0n && (v.stage === STAGE.CLAIMABLE || v.executed) && !wrongNetwork;
+  const cardTx = activeTx && activeTx.vaultId === vaultId ? activeTx : null;
+  const displayHash = cardTx?.hash ?? (claimed ? claimedTxHash : undefined);
 
   return (
     <Card>
@@ -107,6 +113,21 @@ function ClaimCard({
             <Link to={`/vault/${v.vaultId.toString()}`}>Inspect vault</Link>
           </Button>
         </div>
+
+        {(cardTx || displayHash) && (
+          <div className="rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm">
+            {cardTx && (
+              <div className={cardTx.kind === "destructive" ? "text-destructive" : "text-muted-foreground"}>
+                {cardTx.text}
+              </div>
+            )}
+            {displayHash && (
+              <div className={cardTx ? "mt-1" : ""}>
+                <TxLink hash={displayHash} label="View claim transaction on Sepolia Etherscan" />
+              </div>
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -119,7 +140,7 @@ export default function ClaimAssets() {
   const qc = useQueryClient();
   const provider = getReadProvider(wallet.browserProvider);
   const [lookupId, setLookupId] = useState(id ?? "");
-  const [txMsg, setTxMsg] = useState<{ kind: "info" | "destructive"; text: string; hash?: string } | null>(null);
+  const [txMsg, setTxMsg] = useState<{ vaultId: bigint; kind: "info" | "destructive"; text: string; hash?: string } | null>(null);
 
   const benVaults = useQuery({
     queryKey: ["beneficiary-vaults", wallet.address, CONTRACT_ADDRESS],
@@ -133,13 +154,13 @@ export default function ClaimAssets() {
     try {
       const signer = await wallet.getSigner();
       const tx = await walletContract(signer).claim(vaultId);
-      setTxMsg({ kind: "info", text: `${label} submitted to MetaMask. Waiting for Sepolia confirmation…`, hash: tx.hash });
+      setTxMsg({ vaultId, kind: "info", text: `${label} submitted to MetaMask. Waiting for Sepolia confirmation…`, hash: tx.hash });
       await tx.wait(1);
       await qc.invalidateQueries({ queryKey: ["claim-vault"] });
       await qc.invalidateQueries({ queryKey: ["simple-vault", vaultId.toString()] });
-      setTxMsg({ kind: "info", text: `${label} confirmed on Sepolia.`, hash: tx.hash });
+      setTxMsg({ vaultId, kind: "info", text: `${label} confirmed on Sepolia.`, hash: tx.hash });
     } catch (err) {
-      setTxMsg({ kind: "destructive", text: describeError(err) });
+      setTxMsg({ vaultId, kind: "destructive", text: describeError(err) });
     }
   };
 
@@ -152,15 +173,6 @@ export default function ClaimAssets() {
         description="Connect your beneficiary MetaMask wallet to view vaults assigned to you and claim ETH when unlocked."
       />
 
-      {txMsg && (
-        <Notice variant={txMsg.kind}>
-          <span className="flex flex-wrap items-center gap-2">
-            <span>{txMsg.text}</span>
-            {txMsg.hash && <TxLink hash={txMsg.hash} />}
-          </span>
-        </Notice>
-      )}
-
       {wallet.status !== "connected" && (
         <Notice variant="info" title="Connect MetaMask">
           Connect the beneficiary wallet address to verify eligibility and claim assets.
@@ -169,7 +181,7 @@ export default function ClaimAssets() {
 
       {wallet.status === "connected" && wallet.address && directId && (
         <Section title={`Shared Vault #${directId.toString()}`}>
-          <ClaimCard vaultId={directId} beneficiary={wallet.address} onTx={handleClaim} />
+          <ClaimCard vaultId={directId} beneficiary={wallet.address} onTx={handleClaim} activeTx={txMsg} />
         </Section>
       )}
 
@@ -184,7 +196,7 @@ export default function ClaimAssets() {
           )}
           <div className="space-y-4">
             {benVaults.data?.map((vid) => (
-              <ClaimCard key={vid.toString()} vaultId={vid} beneficiary={wallet.address!} onTx={handleClaim} />
+              <ClaimCard key={vid.toString()} vaultId={vid} beneficiary={wallet.address!} onTx={handleClaim} activeTx={txMsg} />
             ))}
           </div>
         </Section>

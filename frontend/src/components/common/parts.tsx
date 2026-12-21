@@ -61,11 +61,17 @@ export function AddressLink({ address, label, full }: { address: string; label?:
   );
 }
 
-export function TxLink({ hash }: { hash: string }) {
+export function TxLink({ hash, label }: { hash: string; label?: string }) {
   return (
-    <a className="inline-flex items-center gap-1 font-mono text-primary hover:underline" href={explorerTx(hash)} target="_blank" rel="noreferrer noopener" title={hash}>
-      {shortAddress(hash, 10, 6)}
-      <ExternalLink className="h-3 w-3" aria-hidden />
+    <a
+      className="inline-flex items-center gap-1.5 font-mono text-sm text-primary hover:underline"
+      href={explorerTx(hash)}
+      target="_blank"
+      rel="noreferrer noopener"
+      title={hash}
+    >
+      <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span>{label ? `${label} (${shortAddress(hash, 8, 6)})` : shortAddress(hash, 10, 6)}</span>
     </a>
   );
 }

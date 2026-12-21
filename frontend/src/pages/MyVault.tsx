@@ -36,7 +36,7 @@ export default function MyVault() {
 
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [txMsg, setTxMsg] = useState<{ kind: "info" | "destructive"; text: string; hash?: string } | null>(null);
+  const [txMsg, setTxMsg] = useState<{ kind: "info" | "destructive"; text: string; hash?: string; area?: "lifecycle" | "funds" | "beneficiaries" } | null>(null);
   const [ethIn, setEthIn] = useState("");
   const [ethOut, setEthOut] = useState("");
   const [benRows, setBenRows] = useState<{ address: string; percent: string }[]>([]);
@@ -72,20 +72,25 @@ export default function MyVault() {
     beneficiaryCount: v.beneficiaries.length,
   });
 
-  const runTx = async (label: string, fn: () => Promise<{ hash: string; wait: (c?: number) => Promise<unknown> }>, onDone?: () => void) => {
+  const runTx = async (
+    label: string,
+    area: "lifecycle" | "funds" | "beneficiaries",
+    fn: () => Promise<{ hash: string; wait: (c?: number) => Promise<unknown> }>,
+    onDone?: () => void,
+  ) => {
     setTxMsg(null);
     setBusy(true);
     try {
       const tx = await fn();
-      setTxMsg({ kind: "info", text: `${label} submitted to MetaMask. Waiting for Sepolia confirmation…`, hash: tx.hash });
+      setTxMsg({ kind: "info", area, text: `${label} submitted to MetaMask. Waiting for Sepolia confirmation…`, hash: tx.hash });
       await tx.wait(1);
       onDone?.();
       await qc.invalidateQueries({ queryKey: ["simple-vault", id] });
       await qc.invalidateQueries({ queryKey: ["simple-events", id] });
       await qc.invalidateQueries({ queryKey: ["claim-vault"] });
-      setTxMsg({ kind: "info", text: `${label} confirmed on Sepolia.`, hash: tx.hash });
+      setTxMsg({ kind: "info", area, text: `${label} confirmed on Sepolia.`, hash: tx.hash });
     } catch (err) {
-      setTxMsg({ kind: "destructive", text: describeError(err) });
+      setTxMsg({ kind: "destructive", area, text: describeError(err) });
     } finally {
       setBusy(false);
     }
@@ -94,7 +99,7 @@ export default function MyVault() {
   const saveBeneficiaries = () => {
     const addrs = benRows.map((r) => getAddress(r.address.trim()));
     const bps = benRows.map((r) => Math.round(Number(r.percent) * 100));
-    void runTx("Beneficiaries updated", async () => walletContract(await wallet.getSigner()).setBeneficiaries(vaultId, addrs, bps), () => setDirtyBen(false));
+    void runTx("Beneficiaries updated", "beneficiaries", async () => walletContract(await wallet.getSigner()).setBeneficiaries(vaultId, addrs, bps), () => setDirtyBen(false));
   };
 
   const totalPct = benRows.reduce((acc, r) => acc + (Number(r.percent) || 0), 0);
@@ -130,12 +135,12 @@ export default function MyVault() {
       <Section title={`Lifecycle Actions (${stageInfo.title})`} description={stageInfo.next}>
         <div className="flex flex-wrap items-center gap-2">
           {isOwner && !v.executed && (
-            <Button disabled={busy} onClick={() => void runTx("Check-in", async () => walletContract(await wallet.getSigner()).checkIn(vaultId))}>
+            <Button disabled={busy} onClick={() => void runTx("Check-in", "lifecycle", async () => walletContract(await wallet.getSigner()).checkIn(vaultId))}>
               Check in
             </Button>
           )}
           {isBeneficiary && (v.stage === STAGE.CLAIMABLE || v.executed) && (
-            <Button disabled={busy} onClick={() => void runTx("Claimed ETH", async () => walletContract(await wallet.getSigner()).claim(vaultId))}>
+            <Button disabled={busy} onClick={() => void runTx("Claimed ETH", "lifecycle", async () => walletContract(await wallet.getSigner()).claim(vaultId))}>
               Claim ETH ({bpsToPercent(benShare)})
             </Button>
           )}
@@ -151,6 +156,12 @@ export default function MyVault() {
             {copied ? "Claim link copied" : "Copy beneficiary claim link"}
           </Button>
         </div>
+        {txMsg?.area === "lifecycle" && txMsg.hash && (
+          <div className="mt-3 rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm">
+            <div className="text-muted-foreground">{txMsg.text}</div>
+            <div className="mt-1"><TxLink hash={txMsg.hash} label="View on Sepolia Etherscan" /></div>
+          </div>
+        )}
       </Section>
 
       {!v.executed && wallet.status === "connected" && (
@@ -159,7 +170,7 @@ export default function MyVault() {
             <div className="space-y-2">
               <Label htmlFor="dep-eth">Deposit ETH</Label>
               <Input id="dep-eth" placeholder="0.01" value={ethIn} onChange={(e) => setEthIn(e.target.value)} />
-              <Button disabled={busy || !ethIn || Number(ethIn) <= 0} onClick={() => void runTx("Deposit ETH", async () => walletContract(await wallet.getSigner()).deposit(vaultId, { value: parseEther(ethIn) }), () => setEthIn(""))}>
+              <Button disabled={busy || !ethIn || Number(ethIn) <= 0} onClick={() => void runTx("Deposit ETH", "funds", async () => walletContract(await wallet.getSigner()).deposit(vaultId, { value: parseEther(ethIn) }), () => setEthIn(""))}>
                 Deposit ETH
               </Button>
             </div>
@@ -167,12 +178,18 @@ export default function MyVault() {
               <div className="space-y-2">
                 <Label htmlFor="wd-eth">Withdraw ETH (Owner)</Label>
                 <Input id="wd-eth" placeholder="0.01" value={ethOut} onChange={(e) => setEthOut(e.target.value)} />
-                <Button variant="outline" disabled={busy || !ethOut || Number(ethOut) <= 0} onClick={() => void runTx("Withdraw ETH", async () => walletContract(await wallet.getSigner()).withdraw(vaultId, parseEther(ethOut)), () => setEthOut(""))}>
+                <Button variant="outline" disabled={busy || !ethOut || Number(ethOut) <= 0} onClick={() => void runTx("Withdraw ETH", "funds", async () => walletContract(await wallet.getSigner()).withdraw(vaultId, parseEther(ethOut)), () => setEthOut(""))}>
                   Withdraw ETH
                 </Button>
               </div>
             )}
           </div>
+          {txMsg?.area === "funds" && txMsg.hash && (
+            <div className="mt-3 rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm">
+              <div className="text-muted-foreground">{txMsg.text}</div>
+              <div className="mt-1"><TxLink hash={txMsg.hash} label="View on Sepolia Etherscan" /></div>
+            </div>
+          )}
         </Section>
       )}
 
@@ -190,6 +207,12 @@ export default function MyVault() {
           <div className="mt-4 flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => { setDirtyBen(true); setBenRows((x) => [...x, { address: "", percent: "" }]); }}><Plus className="h-4 w-4" /> Add beneficiary</Button>
             <Button disabled={busy || !dirtyBen || !benValid} onClick={saveBeneficiaries}>Save beneficiaries</Button>
+          </div>
+        )}
+        {txMsg?.area === "beneficiaries" && txMsg.hash && (
+          <div className="mt-3 rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm">
+            <div className="text-muted-foreground">{txMsg.text}</div>
+            <div className="mt-1"><TxLink hash={txMsg.hash} label="View on Sepolia Etherscan" /></div>
           </div>
         )}
       </Section>

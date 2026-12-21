@@ -186,10 +186,15 @@ export default function CreateVault() {
           <Input id="init-eth" placeholder="0.01" value={ethDeposit} onChange={(e) => setEthDeposit(e.target.value)} />
         </div>
         {!depositValid && <div className="mt-3"><Notice variant="destructive">Enter a valid ETH amount.</Notice></div>}
-        {pendingHash && <div className="mt-4"><Notice variant="info">Transaction submitted. Waiting for Sepolia confirmation… <TxLink hash={pendingHash} /></Notice></div>}
         {error && <div className="mt-4"><Notice variant="destructive">{error}</Notice></div>}
-        <div className="mt-6">
+        <div className="mt-6 space-y-3">
           <Button disabled={!canCreate} onClick={() => void create()}>{busy ? "Confirming in MetaMask…" : "Create vault"}</Button>
+          {pendingHash && (
+            <div className="rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm">
+              <div className="text-muted-foreground">Transaction submitted. Waiting for Sepolia confirmation…</div>
+              <div className="mt-1"><TxLink hash={pendingHash} label="View on Sepolia Etherscan" /></div>
+            </div>
+          )}
         </div>
       </Section>
     </div>
