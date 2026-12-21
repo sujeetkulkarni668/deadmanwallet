@@ -5,7 +5,7 @@ import { getAddress, isAddress, parseEther } from "ethers";
 import { Copy, Check, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { AddressLink, ErrorBlock, LoadingBlock, Notice, PageHeader, Row, Section, StageBadge, Stat, TxLink } from "@/components/common/parts";
+import { AddressLink, ErrorBlock, LoadingBlock, Notice, PageHeader, Row, Section, StageBadge, Stat, TxLink, useNow } from "@/components/common/parts";
 import { CONTRACT_ADDRESS } from "@/contracts/config";
 import { fetchVault, fetchVaultEvents, getReadProvider, walletContract } from "@/contracts/simpleClient";
 import { describeError } from "@/utils/errors";
@@ -53,7 +53,7 @@ export default function MyVault() {
   if (q.isPending) return <LoadingBlock label="Reading vault from Sepolia…" />;
   if (q.isError || !v) return <ErrorBlock message={describeError(q.error)} onRetry={() => void q.refetch()} />;
 
-  const now = Math.floor(Date.now() / 1000);
+  const now = useNow();
   const deadline = v.lastCheckIn + v.checkInInterval;
   const remaining = deadline - now;
   const isOwner = Boolean(wallet.address && sameAddress(wallet.address, v.owner));

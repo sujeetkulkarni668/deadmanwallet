@@ -66,6 +66,16 @@ export default function Landing() {
         <Card><CardHeader><Users className="h-6 w-6 text-primary" /><CardTitle>Dedicated Claim Assets view</CardTitle></CardHeader><CardContent className="space-y-2 text-sm text-muted-foreground"><p>When a beneficiary connects MetaMask, the Claim Assets page automatically finds vaults naming them and lets them claim in one transaction.</p></CardContent></Card>
       </section>
 
+      <section className="rounded-lg border border-border bg-card p-6">
+        <h2 className="mb-3 text-xl font-semibold">How to test in 2 minutes</h2>
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
+          <li>Connect MetaMask (Wallet A) on <strong className="text-foreground">Sepolia Testnet</strong>.</li>
+          <li>Open <Link to="/create" className="text-primary hover:underline">Create vault</Link>, choose the <strong className="text-foreground">Test</strong> profile (60s interval, 15s warning, 30s grace), add Wallet B as beneficiary (100%), and deposit 0.001 ETH.</li>
+          <li>Wait ~90 seconds without checking in until the vault status becomes <strong className="text-foreground">Claimable</strong>.</li>
+          <li>Switch MetaMask to Wallet B, open <Link to="/claim" className="text-primary hover:underline">Claim assets</Link>, and click <strong className="text-foreground">Claim ETH</strong>.</li>
+        </ol>
+      </section>
+
       <section>
         <h2 className="mb-4 text-2xl font-semibold">Frequently asked questions</h2>
         <div className="space-y-2">

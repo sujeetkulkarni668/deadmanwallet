@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,17 @@ import { cn } from "@/lib/cn";
 import { explorerAddress, explorerTx } from "@/contracts/config";
 import { shortAddress } from "@/utils/format";
 import { STAGE_LABEL, type Severity } from "@/utils/stage";
+
+export const explorerLinkNote = "Opens in Sepolia Etherscan";
+
+export function useNow(): number {
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const id = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (

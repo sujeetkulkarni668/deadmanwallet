@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
 import { Notice } from "@/components/common/parts";
+import { Button } from "@/components/ui/button";
 import { ConnectButton } from "./ConnectButton";
 import { CONFIG_PROBLEMS, NETWORK_NAME } from "@/contracts/config";
 import { cn } from "@/lib/cn";
@@ -44,7 +45,14 @@ export function AppShell() {
             <Notice variant="warning" title="Configuration incomplete"><ul className="ml-4 list-disc">{CONFIG_PROBLEMS.map((p) => <li key={p}>{p}</li>)}</ul></Notice>
           )}
           {wallet.wrongNetwork && (
-            <Notice variant="destructive" title="Wrong network">Your wallet is on a different network. Switch to {NETWORK_NAME} to read or change anything here.</Notice>
+            <Notice variant="destructive" title="Wrong network">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span>Your wallet is on a different network. Switch to {NETWORK_NAME} to read or change anything here.</span>
+                <Button size="sm" variant="outline" onClick={() => void wallet.switchNetwork()}>
+                  Switch to Sepolia
+                </Button>
+              </div>
+            </Notice>
           )}
         </div>
         <Outlet />

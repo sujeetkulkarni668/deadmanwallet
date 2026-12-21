@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { EmptyState, ErrorBlock, LoadingBlock, Notice, PageHeader, Section, StageBadge, Stat } from "@/components/common/parts";
+import { EmptyState, ErrorBlock, LoadingBlock, Notice, PageHeader, Section, StageBadge, Stat, useNow } from "@/components/common/parts";
 import { CONTRACT_ADDRESS } from "@/contracts/config";
 import { fetchVault, getReadProvider, walletContract } from "@/contracts/simpleClient";
 import { describeError } from "@/utils/errors";
@@ -26,7 +26,7 @@ function VaultCard({ vaultId }: { vaultId: bigint }) {
   if (q.isError || !q.data) return <ErrorBlock message={describeError(q.error)} onRetry={() => void q.refetch()} />;
 
   const v = q.data;
-  const now = Math.floor(Date.now() / 1000);
+  const now = useNow();
   const deadline = v.lastCheckIn + v.checkInInterval;
   const remaining = deadline - now;
   const info = describeStage({

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
-import { AddressLink, EmptyState, ErrorBlock, LoadingBlock, Notice, PageHeader, Section, StageBadge, Stat, TxLink } from "@/components/common/parts";
+import { AddressLink, EmptyState, ErrorBlock, LoadingBlock, Notice, PageHeader, Section, StageBadge, Stat, TxLink, useNow } from "@/components/common/parts";
 import { CONTRACT_ADDRESS } from "@/contracts/config";
 import { fetchVault, fetchVaultEvents, getReadProvider, walletContract } from "@/contracts/simpleClient";
 import { describeError } from "@/utils/errors";
@@ -48,7 +48,7 @@ function ClaimCard({
 
   const { vault: v, claimed, claimable, claimedTxHash } = q.data;
   const entry = v.beneficiaries.find((b) => sameAddress(b.address, beneficiary));
-  const now = Math.floor(Date.now() / 1000);
+  const now = useNow();
   const t = timelineOf(v);
   const untilClaimable = t.graceEnd - now;
 
