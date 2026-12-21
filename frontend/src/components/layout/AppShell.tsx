@@ -9,6 +9,7 @@ import { useWallet } from "@/wallet/WalletContext";
 const topNav = [
   { to: "/dashboard", label: "Dashboard" },
   { to: "/create", label: "Create vault" },
+  { to: "/claim", label: "Claim assets" },
 ];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>

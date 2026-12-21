@@ -56,22 +56,16 @@ describe("Frontend integration & domain logic", () => {
     expect(formatUnitsStr(wei!, 18)).toBe("1.5");
 
     const info = describeStage({
-      stage: STAGE.FINAL_CHALLENGE,
+      stage: STAGE.CLAIMABLE,
       now: 1000,
       lastCheckIn: 100,
       checkInInterval: 300,
       warningWindow: 60,
       gracePeriod: 120,
-      challengePeriod: 200,
-      quorumReachedAt: 900,
-      approvals: 2,
-      threshold: 2,
-      guardianCount: 3,
-      guardianConfigValid: true,
       beneficiaryCount: 1,
     });
     expect(info.ownerCanRecover).toBe(true);
-    expect(info.beneficiariesCanClaim).toBe(false);
+    expect(info.beneficiariesCanClaim).toBe(true);
     expect(info.severity).toBe("final");
   });
 });

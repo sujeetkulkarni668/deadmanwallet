@@ -36,12 +36,6 @@ function VaultCard({ vaultId }: { vaultId: bigint }) {
     checkInInterval: v.checkInInterval,
     warningWindow: v.warningWindow,
     gracePeriod: v.gracePeriod,
-    challengePeriod: v.challengePeriod,
-    quorumReachedAt: v.quorumReachedAt,
-    approvals: v.approvals,
-    threshold: v.threshold,
-    guardianCount: v.guardians.length,
-    guardianConfigValid: v.guardians.length >= 2 && v.threshold >= 2,
     beneficiaryCount: v.beneficiaries.length,
   });
 
@@ -54,11 +48,10 @@ function VaultCard({ vaultId }: { vaultId: bigint }) {
           </Link>
           <StageBadge stage={v.stage} severity={info.severity} />
         </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           <Stat label="Next check-in" value={v.executed ? "—" : remaining > 0 ? formatDuration(remaining) : "Overdue"} />
           <Stat label="ETH in vault" value={`${formatUnitsStr(v.ethBalance, 18)} ETH`} />
           <Stat label="Beneficiaries" value={v.beneficiaries.length} />
-          <Stat label="Guardians" value={v.guardians.length === 0 ? "None" : `${v.approvals}/${v.threshold} approved`} />
         </div>
       </CardContent>
     </Card>
@@ -77,30 +70,52 @@ export default function Dashboard() {
     queryFn: async () => (await walletContract(provider!).getVaultsOf(wallet.address!)) as bigint[],
   });
 
+  const inherited = useQuery({
+    queryKey: ["beneficiary-vaults", wallet.address, CONTRACT_ADDRESS],
+    enabled: Boolean(provider && wallet.address && CONTRACT_ADDRESS),
+    queryFn: async () => (await walletContract(provider!).getVaultsForBeneficiary(wallet.address!)) as bigint[],
+  });
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        description="Read live from DeadMansWallet.sol on-chain."
-        actions={<Button asChild><Link to="/create">Create vault</Link></Button>}
+        description="Read live from DeadMansWallet.sol on Ethereum Sepolia."
+        actions={
+          <div className="flex gap-2">
+            <Button variant="outline" asChild><Link to="/claim">Claim assets</Link></Button>
+            <Button asChild><Link to="/create">Create vault</Link></Button>
+          </div>
+        }
       />
 
-      {wallet.status !== "connected" && <Notice variant="info" title="Connect your wallet">Connect MetaMask to see your vaults, or open any Vault ID below (for guardians/beneficiaries).</Notice>}
+      {wallet.status !== "connected" && <Notice variant="info" title="Connect your wallet">Connect MetaMask to view your vaults or claim inherited assets.</Notice>}
 
       {wallet.status === "connected" && (
-        <Section title="Your vaults">
-          {owned.isPending && <LoadingBlock label="Reading your vaults…" />}
-          {owned.isError && <ErrorBlock message={describeError(owned.error)} onRetry={() => void owned.refetch()} />}
-          {owned.data && owned.data.length === 0 && (
-            <EmptyState title="No vaults yet" action={<Button asChild><Link to="/create">Create your first vault</Link></Button>}>
-              Vaults created from this wallet appear here.
-            </EmptyState>
+        <>
+          <Section title="Your vaults (Owner)">
+            {owned.isPending && <LoadingBlock label="Reading your vaults…" />}
+            {owned.isError && <ErrorBlock message={describeError(owned.error)} onRetry={() => void owned.refetch()} />}
+            {owned.data && owned.data.length === 0 && (
+              <EmptyState title="No vaults yet" action={<Button asChild><Link to="/create">Create your first vault</Link></Button>}>
+                Vaults created from this wallet appear here.
+              </EmptyState>
+            )}
+            <div className="space-y-4">{owned.data?.map((id) => <VaultCard key={id.toString()} vaultId={id} />)}</div>
+          </Section>
+
+          {inherited.data && inherited.data.length > 0 && (
+            <Section title="Inherited vaults (Beneficiary)" description="Vaults that name your connected wallet as a beneficiary.">
+              <div className="space-y-4">{inherited.data.map((id) => <VaultCard key={`ben-${id.toString()}`} vaultId={id} />)}</div>
+              <div className="mt-3">
+                <Button asChild><Link to="/claim">Open Claim Assets page</Link></Button>
+              </div>
+            </Section>
           )}
-          <div className="space-y-4">{owned.data?.map((id) => <VaultCard key={id.toString()} vaultId={id} />)}</div>
-        </Section>
+        </>
       )}
 
-      <Section title="Open a vault by ID" description="For guardians (to vote) and beneficiaries (to claim).">
+      <Section title="Open a vault by ID" description="Inspect any vault on Sepolia.">
         <form
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
           onSubmit={(e) => {

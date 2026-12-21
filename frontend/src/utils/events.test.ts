@@ -22,7 +22,7 @@ describe("categoryOf", () => {
 describe("describeEvent", () => {
   it("explains check-ins and cancellations", () => {
     expect(describeEvent({ name: "CheckedIn", args: {} })).toContain("guardian votes were reset");
-    expect(describeEvent({ name: "InheritanceCancelled", args: { fromStage: "4" } })).toContain("final challenge");
+    expect(describeEvent({ name: "InheritanceCancelled", args: { fromStage: "3" } })).toContain("claimable");
   });
 
   it("describes ETH and token movements", () => {

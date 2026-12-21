@@ -3,18 +3,16 @@ pragma solidity ^0.8.24;
 
 /// @title DeadMansWallet
 /// @notice Simple, single-contract digital inheritance wallet for ETH.
-/// @dev Keeps all logic in one readable file:
-///      1. Owner creates a vault with check-in, warning, grace, and challenge timings.
-///      2. Owner deposits/withdraws ETH, sets beneficiaries (total = 10,000 bps = 100%), and sets guardians (M-of-N).
-///      3. If the owner stops checking in, guardians vote during GUARDIAN_REVIEW.
-///      4. After quorum + FINAL_CHALLENGE, anyone can finalize(), and beneficiaries claim their ETH share.
+/// @dev Flow:
+///      1. Owner creates a vault with check-in, warning, and grace timings + beneficiaries (total = 10,000 bps = 100%).
+///      2. Owner deposits/withdraws ETH and checks in periodically to stay in ACTIVE/WARNING.
+///      3. If the owner misses check-in + grace period, stage becomes CLAIMABLE.
+///      4. Any listed beneficiary connects their wallet and calls claim(vaultId) to receive their ETH share.
 contract DeadMansWallet {
     enum Stage {
         ACTIVE,
         WARNING,
         GRACE_PERIOD,
-        GUARDIAN_REVIEW,
-        FINAL_CHALLENGE,
         CLAIMABLE,
         EXECUTED
     }
@@ -24,16 +22,11 @@ contract DeadMansWallet {
         uint64 checkInInterval;
         uint64 warningWindow;
         uint64 gracePeriod;
-        uint64 challengePeriod;
         uint64 lastCheckIn;
-        uint64 quorumReachedAt;
-        uint64 reviewRound;
-        uint8 threshold;
         bool executed;
         uint256 ethBalance;
         uint256 ethSnapshot;
         address[] beneficiaries;
-        address[] guardians;
     }
 
     uint16 public constant TOTAL_BPS = 10_000;
@@ -41,18 +34,13 @@ contract DeadMansWallet {
 
     mapping(uint256 => Vault) private _vaults;
     mapping(address => uint256[]) private _vaultsOf;
+    mapping(address => uint256[]) private _beneficiaryVaults;
+    mapping(address => mapping(uint256 => bool)) private _listedForBeneficiary;
 
     // vaultId => beneficiary => allocation in basis points (100% = 10_000)
     mapping(uint256 => mapping(address => uint16)) public bpsOf;
     // vaultId => beneficiary => already claimed
     mapping(uint256 => mapping(address => bool)) public hasClaimed;
-
-    // vaultId => account => is guardian
-    mapping(uint256 => mapping(address => bool)) public isGuardian;
-    // vaultId => round => guardian => voted
-    mapping(uint256 => mapping(uint64 => mapping(address => bool))) public hasApproved;
-    // vaultId => round => approval count
-    mapping(uint256 => mapping(uint64 => uint8)) public approvalCount;
 
     bool private _locked;
 
@@ -60,10 +48,7 @@ contract DeadMansWallet {
     event Deposited(uint256 indexed vaultId, address indexed from, uint256 amount);
     event Withdrawn(uint256 indexed vaultId, address indexed to, uint256 amount);
     event CheckedIn(uint256 indexed vaultId, address indexed owner, uint64 at);
-    event InheritanceCancelled(uint256 indexed vaultId, address indexed owner);
     event BeneficiariesUpdated(uint256 indexed vaultId, address[] accounts, uint16[] shares);
-    event GuardiansUpdated(uint256 indexed vaultId, address[] members, uint8 threshold);
-    event GuardianApproved(uint256 indexed vaultId, address indexed guardian, uint64 round, uint8 count);
     event Finalized(uint256 indexed vaultId, uint256 ethSnapshot);
     event Claimed(uint256 indexed vaultId, address indexed beneficiary, uint256 amount);
 
@@ -90,9 +75,10 @@ contract DeadMansWallet {
         uint64 checkInInterval,
         uint64 warningWindow,
         uint64 gracePeriod,
-        uint64 challengePeriod
-    ) external returns (uint256 vaultId) {
-        require(checkInInterval > 0 && warningWindow > 0 && gracePeriod > 0 && challengePeriod > 0, "Zero timing");
+        address[] calldata beneficiaries,
+        uint16[] calldata bps
+    ) external payable returns (uint256 vaultId) {
+        require(checkInInterval > 0 && warningWindow > 0 && gracePeriod > 0, "Zero timing");
         require(warningWindow < checkInInterval, "Warning >= interval");
 
         vaultId = nextVaultId++;
@@ -101,12 +87,17 @@ contract DeadMansWallet {
         v.checkInInterval = checkInInterval;
         v.warningWindow = warningWindow;
         v.gracePeriod = gracePeriod;
-        v.challengePeriod = challengePeriod;
         v.lastCheckIn = uint64(block.timestamp);
-        v.reviewRound = 1;
 
         _vaultsOf[msg.sender].push(vaultId);
         emit VaultCreated(vaultId, msg.sender);
+
+        _applyBeneficiaries(vaultId, beneficiaries, bps);
+
+        if (msg.value > 0) {
+            v.ethBalance = msg.value;
+            emit Deposited(vaultId, msg.sender, msg.value);
+        }
     }
 
     function deposit(uint256 vaultId) external payable notExecuted(vaultId) {
@@ -125,7 +116,7 @@ contract DeadMansWallet {
         require(ok, "ETH transfer failed");
     }
 
-    // ------------------------------------------------------------------ Configuration (ACTIVE / WARNING only)
+    // ------------------------------------------------------------------ Beneficiaries & Check-In
 
     function setBeneficiaries(uint256 vaultId, address[] calldata addrs, uint16[] calldata bps)
         external
@@ -134,7 +125,11 @@ contract DeadMansWallet {
     {
         Stage st = stageOf(vaultId);
         require(st == Stage.ACTIVE || st == Stage.WARNING, "Locked in current stage");
-        require(addrs.length == bps.length && addrs.length <= 10, "Invalid list");
+        _applyBeneficiaries(vaultId, addrs, bps);
+    }
+
+    function _applyBeneficiaries(uint256 vaultId, address[] calldata addrs, uint16[] calldata bps) private {
+        require(addrs.length > 0 && addrs.length == bps.length && addrs.length <= 10, "Need 1-10 beneficiaries");
 
         Vault storage v = _vaults[vaultId];
         for (uint256 i = 0; i < v.beneficiaries.length; i++) {
@@ -145,101 +140,39 @@ contract DeadMansWallet {
         uint256 total = 0;
         for (uint256 i = 0; i < addrs.length; i++) {
             address b = addrs[i];
-            require(b != address(0) && b != v.owner && !isGuardian[vaultId][b], "Invalid beneficiary");
+            require(b != address(0) && b != v.owner, "Invalid beneficiary");
             require(bpsOf[vaultId][b] == 0 && bps[i] > 0, "Duplicate or zero share");
             bpsOf[vaultId][b] = bps[i];
             v.beneficiaries.push(b);
+            if (!_listedForBeneficiary[b][vaultId]) {
+                _listedForBeneficiary[b][vaultId] = true;
+                _beneficiaryVaults[b].push(vaultId);
+            }
             total += bps[i];
         }
-        require(addrs.length == 0 || total == TOTAL_BPS, "Total must be 100%");
+        require(total == TOTAL_BPS, "Total must be 100%");
         emit BeneficiariesUpdated(vaultId, addrs, bps);
     }
-
-    function setGuardians(uint256 vaultId, address[] calldata members, uint8 threshold)
-        external
-        onlyOwner(vaultId)
-        notExecuted(vaultId)
-    {
-        Stage st = stageOf(vaultId);
-        require(st == Stage.ACTIVE || st == Stage.WARNING, "Locked in current stage");
-
-        Vault storage v = _vaults[vaultId];
-        if (members.length == 0) {
-            require(threshold == 0, "Threshold must be 0");
-        } else {
-            require(members.length >= 2 && members.length <= 7, "Need 2-7 guardians");
-            require(threshold >= 2 && threshold <= members.length, "Invalid threshold");
-        }
-
-        for (uint256 i = 0; i < v.guardians.length; i++) {
-            isGuardian[vaultId][v.guardians[i]] = false;
-        }
-        delete v.guardians;
-
-        for (uint256 i = 0; i < members.length; i++) {
-            address g = members[i];
-            require(g != address(0) && g != v.owner && bpsOf[vaultId][g] == 0, "Invalid guardian");
-            require(!isGuardian[vaultId][g], "Duplicate guardian");
-            isGuardian[vaultId][g] = true;
-            v.guardians.push(g);
-        }
-
-        v.threshold = threshold;
-        v.quorumReachedAt = 0;
-        v.reviewRound += 1;
-        emit GuardiansUpdated(vaultId, members, threshold);
-    }
-
-    // ------------------------------------------------------------------ Lifecycle: Check-in, Guardian Vote, Finalize, Claim
 
     function checkIn(uint256 vaultId) external onlyOwner(vaultId) notExecuted(vaultId) {
         Vault storage v = _vaults[vaultId];
         v.lastCheckIn = uint64(block.timestamp);
-        v.quorumReachedAt = 0;
-        v.reviewRound += 1;
         emit CheckedIn(vaultId, msg.sender, v.lastCheckIn);
     }
 
-    function cancelInheritance(uint256 vaultId) external onlyOwner(vaultId) notExecuted(vaultId) {
-        Stage st = stageOf(vaultId);
-        require(st >= Stage.GUARDIAN_REVIEW && st <= Stage.CLAIMABLE, "Nothing to cancel");
-        Vault storage v = _vaults[vaultId];
-        v.lastCheckIn = uint64(block.timestamp);
-        v.quorumReachedAt = 0;
-        v.reviewRound += 1;
-        emit InheritanceCancelled(vaultId, msg.sender);
-    }
-
-    function approve(uint256 vaultId) external notExecuted(vaultId) {
-        require(isGuardian[vaultId][msg.sender], "Not a guardian");
-        require(stageOf(vaultId) == Stage.GUARDIAN_REVIEW, "Not in guardian review");
-
-        Vault storage v = _vaults[vaultId];
-        uint64 round = v.reviewRound;
-        require(!hasApproved[vaultId][round][msg.sender], "Already approved");
-
-        hasApproved[vaultId][round][msg.sender] = true;
-        uint8 count = approvalCount[vaultId][round] + 1;
-        approvalCount[vaultId][round] = count;
-        emit GuardianApproved(vaultId, msg.sender, round, count);
-
-        if (count >= v.threshold) {
-            v.quorumReachedAt = uint64(block.timestamp);
-        }
-    }
-
-    function finalize(uint256 vaultId) external notExecuted(vaultId) {
-        require(stageOf(vaultId) == Stage.CLAIMABLE, "Not claimable");
-        Vault storage v = _vaults[vaultId];
-        require(v.beneficiaries.length > 0, "No beneficiaries");
-        v.executed = true;
-        v.ethSnapshot = v.ethBalance;
-        emit Finalized(vaultId, v.ethSnapshot);
-    }
+    // ------------------------------------------------------------------ Beneficiary Claim
 
     function claim(uint256 vaultId) external nonReentrant {
         Vault storage v = _vaults[vaultId];
-        require(v.executed, "Not finalized");
+        require(v.owner != address(0), "Unknown vault");
+
+        if (!v.executed) {
+            require(stageOf(vaultId) == Stage.CLAIMABLE, "Not claimable yet");
+            v.executed = true;
+            v.ethSnapshot = v.ethBalance;
+            emit Finalized(vaultId, v.ethSnapshot);
+        }
+
         uint16 share = bpsOf[vaultId][msg.sender];
         require(share > 0, "Not a beneficiary");
         require(!hasClaimed[vaultId][msg.sender], "Already claimed");
@@ -261,16 +194,12 @@ contract DeadMansWallet {
         Vault storage v = _vaults[vaultId];
         require(v.owner != address(0), "Unknown vault");
         if (v.executed) return Stage.EXECUTED;
-        if (v.quorumReachedAt != 0) {
-            return block.timestamp >= uint256(v.quorumReachedAt) + v.challengePeriod
-                ? Stage.CLAIMABLE
-                : Stage.FINAL_CHALLENGE;
-        }
+
         uint256 deadline = uint256(v.lastCheckIn) + v.checkInInterval;
         if (block.timestamp + v.warningWindow < deadline) return Stage.ACTIVE;
         if (block.timestamp < deadline) return Stage.WARNING;
         if (block.timestamp < deadline + v.gracePeriod) return Stage.GRACE_PERIOD;
-        return Stage.GUARDIAN_REVIEW;
+        return Stage.CLAIMABLE;
     }
 
     struct VaultView {
@@ -278,12 +207,7 @@ contract DeadMansWallet {
         uint64 checkInInterval;
         uint64 warningWindow;
         uint64 gracePeriod;
-        uint64 challengePeriod;
         uint64 lastCheckIn;
-        uint64 quorumReachedAt;
-        uint64 reviewRound;
-        uint8 threshold;
-        uint8 approvals;
         bool executed;
         uint256 ethBalance;
         uint256 ethSnapshot;
@@ -298,12 +222,7 @@ contract DeadMansWallet {
             checkInInterval: v.checkInInterval,
             warningWindow: v.warningWindow,
             gracePeriod: v.gracePeriod,
-            challengePeriod: v.challengePeriod,
             lastCheckIn: v.lastCheckIn,
-            quorumReachedAt: v.quorumReachedAt,
-            reviewRound: v.reviewRound,
-            threshold: v.threshold,
-            approvals: approvalCount[vaultId][v.reviewRound],
             executed: v.executed,
             ethBalance: v.ethBalance,
             ethSnapshot: v.ethSnapshot,
@@ -320,22 +239,33 @@ contract DeadMansWallet {
         }
     }
 
-    function getGuardians(uint256 vaultId) external view returns (address[] memory members, bool[] memory approved) {
-        Vault storage v = _vaults[vaultId];
-        members = v.guardians;
-        approved = new bool[](members.length);
-        for (uint256 i = 0; i < members.length; i++) {
-            approved[i] = hasApproved[vaultId][v.reviewRound][members[i]];
-        }
-    }
-
     function getVaultsOf(address owner) external view returns (uint256[] memory) {
         return _vaultsOf[owner];
     }
 
+    function getVaultsForBeneficiary(address beneficiary) external view returns (uint256[] memory) {
+        uint256[] storage all = _beneficiaryVaults[beneficiary];
+        uint256 count = 0;
+        for (uint256 i = 0; i < all.length; i++) {
+            if (bpsOf[all[i]][beneficiary] > 0) count++;
+        }
+        uint256[] memory result = new uint256[](count);
+        uint256 idx = 0;
+        for (uint256 i = 0; i < all.length; i++) {
+            if (bpsOf[all[i]][beneficiary] > 0) {
+                result[idx++] = all[i];
+            }
+        }
+        return result;
+    }
+
     function claimableAmount(uint256 vaultId, address beneficiary) external view returns (uint256) {
         Vault storage v = _vaults[vaultId];
-        if (!v.executed || hasClaimed[vaultId][beneficiary]) return 0;
-        return (v.ethSnapshot * bpsOf[vaultId][beneficiary]) / TOTAL_BPS;
+        if (v.owner == address(0) || hasClaimed[vaultId][beneficiary]) return 0;
+        uint16 share = bpsOf[vaultId][beneficiary];
+        if (share == 0) return 0;
+        if (v.executed) return (v.ethSnapshot * share) / TOTAL_BPS;
+        if (stageOf(vaultId) == Stage.CLAIMABLE) return (v.ethBalance * share) / TOTAL_BPS;
+        return 0;
     }
 }

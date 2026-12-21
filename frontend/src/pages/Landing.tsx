@@ -1,26 +1,22 @@
 import { Link } from "react-router-dom";
-import { Clock, FileLock2, Scale, ShieldCheck, Users, Vault } from "lucide-react";
+import { Clock, ShieldCheck, Users, Vault } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/common/parts";
 
 const steps = [
-  ["Active", "You check in regularly. Each check-in restarts the timer."],
-  ["Warning", "The deadline is close. Reminders are sent (best effort) and you can still check in."],
+  ["Active", "You create a vault with beneficiaries and check in regularly. Each check-in restarts the timer."],
+  ["Warning", "The deadline is close. You can still check in at any time."],
   ["Grace period", "The deadline passed. A check-in now restores everything instantly."],
-  ["Guardian review", "Guardians may approve the review. They can only approve: they can never move your assets."],
-  ["Final challenge", "A quorum approved. You still have a full period to check in or cancel."],
-  ["Claimable", "The challenge ended. Anyone can finalize. Until then you can still recover."],
-  ["Executed", "Balances are snapshotted and beneficiaries claim their shares. This cannot be undone."],
+  ["Claimable", "The grace period ended. Listed beneficiaries can claim their ETH share from the Claim Assets page."],
+  ["Executed", "The first claim snapshots the vault balance. Remaining beneficiaries can still claim their share."],
 ];
 
 const faqs: [string, string][] = [
-  ["Does a missed check-in prove I am dead?", "No. Inactivity is not proof of death, incapacity or consent. The protocol only checks that the timing, guardian and challenge conditions you configured were met. It is programmable digital succession, not a legally valid will."],
-  ["Who controls my assets?", "You do, through your own wallet, until the vault is finalized. Guardians cannot withdraw or move anything. The service behind this site is not a custodian and cannot finalize, withdraw or change your vault."],
-  ["What if I lose my wallet key while I am alive?", "The protocol cannot recover it. Guardians confirm that check-ins stopped; they cannot restore your access. If check-ins stop, the process can run and your beneficiaries can receive the assets. Keep durable backups of your key."],
-  ["What can go wrong?", "Guardians can collude; too many lost guardian keys can block progress forever; a beneficiary who loses their key loses their share; unusual tokens can fail their balance check and be stranded. See the Security Center for the full list."],
-  ["Is it audited?", "No. This software has not been independently audited. Use test networks until an audit has been completed. Do not deposit funds you cannot afford to lose."],
-  ["Is Digital Legacy safe to rely on?", "It is experimental. Documents are encrypted in your browser and only ciphertext leaves it. There is no key release to beneficiaries: you must pass on your recovery kit and passphrase yourself."],
+  ["Does a missed check-in prove I am dead?", "No. Inactivity is not proof of death, incapacity or consent. The protocol only checks that the timing conditions you configured were met."],
+  ["Who controls my assets?", "You do, through your own MetaMask wallet, until a beneficiary claims after the grace period expires."],
+  ["How do beneficiaries claim?", "Beneficiaries connect their MetaMask wallet to the Claim Assets page (or open the claim link you share) and click Claim ETH once the vault is Claimable."],
+  ["Is it audited?", "No. This software is for Ethereum Sepolia testnet demonstration and has not been independently audited."],
 ];
 
 export default function Landing() {
@@ -29,19 +25,19 @@ export default function Landing() {
       <section className="py-10 text-center sm:py-16">
         <p className="mb-3 text-sm font-medium uppercase tracking-widest text-primary">Programmable inheritance</p>
         <h1 className="mx-auto max-w-3xl text-4xl font-semibold sm:text-5xl">Your Digital Legacy. Protected Beyond Tomorrow.</h1>
-        <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">A programmable inheritance protocol that helps ensure your digital assets reach the people you trust.</p>
+        <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">A programmable inheritance protocol on Ethereum Sepolia that helps ensure your digital assets reach the people you trust.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Button asChild size="lg"><Link to="/connect">Connect wallet</Link></Button>
-          <Button asChild size="lg" variant="outline"><Link to="/dashboard">Open dashboard</Link></Button>
+          <Button asChild size="lg" variant="outline"><Link to="/claim">Claim assets</Link></Button>
         </div>
-        <div className="mx-auto mt-8 max-w-2xl text-left"><Notice variant="warning" title="Unaudited, testnet-stage software">Not independently audited. Not for unrestricted mainnet deposits. Inactivity does not prove death or incapacity.</Notice></div>
+        <div className="mx-auto mt-8 max-w-2xl text-left"><Notice variant="warning" title="Sepolia testnet software">Not independently audited. Built for Ethereum Sepolia testnet demonstration.</Notice></div>
       </section>
 
       <section className="grid gap-4 md:grid-cols-3">
         {[
-          [Vault, "A vault you control", "Deposit ETH and curated tokens into your own vault, created from your own wallet."],
-          [Users, "Beneficiaries and guardians", "Split your estate in exact percentages. Appoint independent guardians who can only approve a review."],
-          [Clock, "Check-ins and safeguards", "A warning, a grace period, a guardian quorum and a final challenge period stand between a missed check-in and any payout."],
+          [Vault, "Create & fund a vault", "Deposit Sepolia ETH into your own vault created directly from MetaMask."],
+          [Users, "Direct beneficiaries", "Assign one or multiple beneficiary addresses and exact percentage shares at vault creation."],
+          [Clock, "Check-ins & direct claim", "Warning and grace periods protect against missed check-ins; beneficiaries claim directly with MetaMask."],
         ].map(([Icon, title, text]) => {
           const I = Icon as typeof Vault;
           return (
@@ -65,10 +61,9 @@ export default function Landing() {
         </ol>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
-        <Card><CardHeader><ShieldCheck className="h-6 w-6 text-primary" /><CardTitle>Security architecture</CardTitle></CardHeader><CardContent className="space-y-2 text-sm text-muted-foreground"><p>The smart contract alone decides every transition. There is no admin key, no upgrade path and no emergency withdrawal.</p><p>Claims come from a snapshot taken at finalization and are pulled by each beneficiary.</p></CardContent></Card>
-        <Card><CardHeader><FileLock2 className="h-6 w-6 text-primary" /><CardTitle>Digital Legacy (experimental)</CardTitle></CardHeader><CardContent className="space-y-2 text-sm text-muted-foreground"><p>Notes and documents are encrypted in your browser (Argon2id and AES-256-GCM). Only ciphertext goes to IPFS; only a hash goes on-chain.</p></CardContent></Card>
-        <Card><CardHeader><Scale className="h-6 w-6 text-primary" /><CardTitle>Honest limits</CardTitle></CardHeader><CardContent className="space-y-2 text-sm text-muted-foreground"><p>No legal standing. No recovery of lost keys. Guardian collusion and lost quorums remain risks.</p></CardContent></Card>
+      <section className="grid gap-4 md:grid-cols-2">
+        <Card><CardHeader><ShieldCheck className="h-6 w-6 text-primary" /><CardTitle>On-chain enforcement</CardTitle></CardHeader><CardContent className="space-y-2 text-sm text-muted-foreground"><p>The smart contract alone enforces check-in timers and beneficiary shares. Only a listed beneficiary wallet can claim its allocated ETH.</p></CardContent></Card>
+        <Card><CardHeader><Users className="h-6 w-6 text-primary" /><CardTitle>Dedicated Claim Assets view</CardTitle></CardHeader><CardContent className="space-y-2 text-sm text-muted-foreground"><p>When a beneficiary connects MetaMask, the Claim Assets page automatically finds vaults naming them and lets them claim in one transaction.</p></CardContent></Card>
       </section>
 
       <section>
