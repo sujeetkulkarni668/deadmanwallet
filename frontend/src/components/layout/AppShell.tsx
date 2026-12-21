@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useMatch } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { toBeHex } from "ethers";
 import { ShieldCheck } from "lucide-react";
 import { Notice } from "@/components/common/parts";
@@ -10,17 +10,6 @@ import { useWallet } from "@/wallet/WalletContext";
 const topNav = [
   { to: "/dashboard", label: "Dashboard" },
   { to: "/create", label: "Create vault" },
-  { to: "/settings", label: "Settings" },
-];
-
-const vaultNav = [
-  { path: "", label: "Overview" },
-  { path: "/beneficiaries", label: "Beneficiaries" },
-  { path: "/guardians", label: "Guardians" },
-  { path: "/assets", label: "Assets" },
-  { path: "/legacy", label: "Digital Legacy" },
-  { path: "/security", label: "Security" },
-  { path: "/history", label: "History" },
 ];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -84,8 +73,6 @@ function NetworkToggle() {
 
 export function AppShell() {
   const wallet = useWallet();
-  const vaultMatch = useMatch("/vault/:address/*");
-  const vaultAddress = vaultMatch?.params.address;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -103,11 +90,6 @@ export function AppShell() {
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2 md:hidden" aria-label="Main (mobile)">
           {topNav.map((n) => <NavLink key={n.to} to={n.to} className={linkClass}>{n.label}</NavLink>)}
         </nav>
-        {vaultAddress && (
-          <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2" aria-label="Vault">
-            {vaultNav.map((n) => <NavLink key={n.path} end={n.path === ""} to={`/vault/${vaultAddress}${n.path}`} className={linkClass}>{n.label}</NavLink>)}
-          </nav>
-        )}
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
@@ -123,9 +105,8 @@ export function AppShell() {
       </main>
 
       <footer className="border-t border-border py-6 text-xs text-muted-foreground">
-        <div className="mx-auto max-w-6xl space-y-2 px-4">
-          <p>DeadMan's Wallet is programmable digital succession. Inactivity is not proof of death, incapacity or consent, and this is not a legally valid will.</p>
-          <p>Unaudited software. Testnet use only until an independent security audit has been completed. Never share your seed phrase or private key with anyone.</p>
+        <div className="mx-auto max-w-6xl px-4">
+          DeadMan's Wallet — Single-Contract Ethereum Digital Inheritance Protocol (`DeadMansWallet.sol`).
         </div>
       </footer>
     </div>

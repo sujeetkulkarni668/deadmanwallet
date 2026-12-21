@@ -1,105 +1,97 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Interface } from "ethers";
 import { Button } from "@/components/ui/button";
 import { Notice, PageHeader, Section } from "@/components/common/parts";
 import { DurationInput, type Unit } from "@/components/common/DurationInput";
-import { useSignerContracts, useTxFlow } from "@/components/tx/tx";
-import { FACTORIES, type FactoryInfo } from "@/contracts/config";
-import { FACTORY_ABI } from "@/contracts/abi.generated";
-import { useFactory } from "@/hooks/data";
+import { CONTRACT_ADDRESS } from "@/contracts/config";
+import { DEAD_MANS_WALLET_ABI } from "@/contracts/simpleAbi";
+import { walletContract } from "@/contracts/simpleClient";
+import { describeError } from "@/utils/errors";
 import { DAY, formatDuration } from "@/utils/format";
-import { validateTimings } from "@/utils/validation";
 import { useWallet } from "@/wallet/WalletContext";
 
-const DEFAULTS = { PRODUCTION: { i: 30 * DAY, w: 3 * DAY, g: 14 * DAY, c: 7 * DAY }, DEMO: { i: 300, w: 60, g: 120, c: 120 } } as const;
+const DEFAULTS = {
+  PRODUCTION: { i: 30 * DAY, w: 3 * DAY, g: 14 * DAY, c: 7 * DAY },
+  TEST: { i: 60, w: 15, g: 30, c: 30 },
+} as const;
 
 export default function CreateVault() {
   const wallet = useWallet();
   const navigate = useNavigate();
-  const c = useSignerContracts();
-  const tx = useTxFlow();
-  const production = FACTORIES.find((f) => f.profile === "PRODUCTION") ?? null;
-  const demo = FACTORIES.find((f) => f.profile === "DEMO") ?? null;
-  const [useDemo, setUseDemo] = useState(false);
-  const [confirmDemo, setConfirmDemo] = useState(false);
-  const factory: FactoryInfo | null = useDemo ? demo : production ?? demo;
-  const profile = factory?.profile ?? "PRODUCTION";
-  const model = useFactory(factory);
-
+  const [mode, setMode] = useState<"PRODUCTION" | "TEST">("PRODUCTION");
   const [t, setT] = useState({ ...DEFAULTS.PRODUCTION });
-  const [key, setKey] = useState("PRODUCTION");
-  if (key !== profile) { setKey(profile); setT({ ...DEFAULTS[profile] }); }
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const units: Unit[] = profile === "DEMO" ? ["minutes", "seconds"] : ["days"];
-  const errors = useMemo(
-    () => (model.data ? validateTimings({ checkInInterval: t.i, warningWindow: t.w, gracePeriod: t.g, challengePeriod: t.c }, model.data.bounds) : []),
-    [t, model.data],
-  );
-  const canCreate = wallet.status === "connected" && !wallet.wrongNetwork && factory !== null && model.isSuccess && errors.length === 0 && (profile !== "DEMO" || confirmDemo);
+  const switchMode = (next: "PRODUCTION" | "TEST") => {
+    setMode(next);
+    setT({ ...DEFAULTS[next] });
+  };
 
-  const create = () => {
-    if (!factory) return;
-    const timings = { checkInInterval: BigInt(t.i), warningWindow: BigInt(t.w), gracePeriod: BigInt(t.g), challengePeriod: BigInt(t.c) };
-    tx.start({
-      title: "Create vault",
-      to: factory.address,
-      details: [
-        { label: "Profile", value: factory.label },
-        { label: "Owner", value: wallet.address ?? "" },
-        { label: "Check-in interval", value: formatDuration(t.i) },
-        { label: "Warning window", value: formatDuration(t.w) },
-        { label: "Grace period", value: formatDuration(t.g) },
-        { label: "Final challenge", value: formatDuration(t.c) },
-      ],
-      consequences: ["Creates a new vault that only your wallet can control.", "Beneficiaries, guardians and assets are configured afterwards.", "The vault has no administrator and cannot be upgraded."],
-      estimate: async () => (await c.factory(factory.address)).createVault.estimateGas(timings),
-      send: async () => (await c.factory(factory.address)).createVault(timings),
-      onConfirmed: (receipt) => {
-        const iface = new Interface(FACTORY_ABI);
-        for (const log of receipt.logs) {
-          try {
-            const parsed = iface.parseLog({ topics: [...log.topics], data: log.data });
-            if (parsed?.name === "VaultCreated") { navigate(`/vault/${String(parsed.args.vault)}`); return; }
-          } catch { /* not a factory event */ }
+  const units: Unit[] = mode === "TEST" ? ["minutes", "seconds"] : ["days"];
+  const valid = t.i > 0 && t.w > 0 && t.g > 0 && t.c > 0 && t.w < t.i;
+  const canCreate = wallet.status === "connected" && !wallet.wrongNetwork && Boolean(CONTRACT_ADDRESS) && valid && !busy;
+
+  const create = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      const signer = await wallet.getSigner();
+      const c = walletContract(signer);
+      const tx = await c.createVault(BigInt(t.i), BigInt(t.w), BigInt(t.g), BigInt(t.c));
+      const rcpt = await tx.wait(1);
+      const iface = new Interface(DEAD_MANS_WALLET_ABI);
+      for (const log of rcpt.logs) {
+        try {
+          const parsed = iface.parseLog({ topics: [...log.topics], data: log.data });
+          if (parsed?.name === "VaultCreated") {
+            navigate(`/vault/${String(parsed.args.vaultId)}`);
+            return;
+          }
+        } catch {
+          /* ignore */
         }
-        navigate("/dashboard");
-      },
-    });
+      }
+      navigate("/dashboard");
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title="Create a vault" description="A vault is a small contract only you control. You can change everything except ownership and the profile while the vault is Active or in Warning." />
-      {FACTORIES.length === 0 && <Notice variant="destructive" title="No factory configured">Set VITE_PRODUCTION_FACTORY (and optionally VITE_DEMO_FACTORY) after deploying the contracts.</Notice>}
-      {wallet.status !== "connected" && <Notice variant="info">Connect your wallet to create a vault.</Notice>}
+      <PageHeader title="Create a vault" description="Creates a new inheritance vault directly in DeadMansWallet.sol." />
+      {wallet.status !== "connected" && <Notice variant="info">Connect your MetaMask wallet to create a vault.</Notice>}
 
-      {demo && production && (
-        <Section title="Profile" description="Production is the default. Test uses timings in minutes or seconds and is only applicable for testing.">
-          <div className="flex flex-wrap gap-2">
-            <Button variant={!useDemo ? "default" : "outline"} onClick={() => { setUseDemo(false); setConfirmDemo(false); }}>Production</Button>
-            <Button variant={useDemo ? "default" : "outline"} onClick={() => setUseDemo(true)}>Test</Button>
-          </div>
-        </Section>
-      )}
-      {profile === "DEMO" && (
+      <Section title="Profile" description="Production uses days. Test uses minutes or seconds and is only applicable for testing.">
+        <div className="flex flex-wrap gap-2">
+          <Button variant={mode === "PRODUCTION" ? "default" : "outline"} onClick={() => switchMode("PRODUCTION")}>Production</Button>
+          <Button variant={mode === "TEST" ? "default" : "outline"} onClick={() => switchMode("TEST")}>Test</Button>
+        </div>
+      </Section>
+
+      {mode === "TEST" && (
         <Notice variant="warning" title="Test profile">
-          All timings (check-in interval, warning window, grace period, and final challenge) are in minutes or seconds. This is only applicable for testing and is not a production security configuration.
-          <label className="mt-2 flex items-start gap-2"><input type="checkbox" className="mt-1" checked={confirmDemo} onChange={(e) => setConfirmDemo(e.target.checked)} /><span>I understand this is a Test vault with short test timings.</span></label>
+          All timings are in minutes or seconds. This is only applicable for testing.
         </Notice>
       )}
 
-      <Section title="Check-in timings" description={model.data ? `Minimums for this profile: interval ${formatDuration(model.data.bounds.minInterval)}, warning ${formatDuration(model.data.bounds.minWarning)}, grace ${formatDuration(model.data.bounds.minGrace)}, challenge ${formatDuration(model.data.bounds.minChallenge)}. Maximum 3650 days each.` : "Reading the minimums from the factory…"}>
+      <Section title="Check-in timings" description={`Current: interval ${formatDuration(t.i)}, warning ${formatDuration(t.w)}, grace ${formatDuration(t.g)}, challenge ${formatDuration(t.c)}.`}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <DurationInput key={`i-${profile}`} id="interval" label="Check-in interval" seconds={t.i} allowed={units} onChange={(v) => setT((s) => ({ ...s, i: v }))} hint="How often you promise to check in." />
-          <DurationInput key={`w-${profile}`} id="warning" label="Warning window" seconds={t.w} allowed={units} onChange={(v) => setT((s) => ({ ...s, w: v }))} hint="Must be shorter than the interval." />
-          <DurationInput key={`g-${profile}`} id="grace" label="Grace period" seconds={t.g} allowed={units} onChange={(v) => setT((s) => ({ ...s, g: v }))} hint="Time after a missed deadline in which guardians cannot act yet." />
-          <DurationInput key={`c-${profile}`} id="challenge" label="Final challenge period" seconds={t.c} allowed={units} onChange={(v) => setT((s) => ({ ...s, c: v }))} hint="Your last chance to cancel after guardians approve." />
+          <DurationInput key={`i-${mode}`} id="interval" label="Check-in interval" seconds={t.i} allowed={units} onChange={(v) => setT((s) => ({ ...s, i: v }))} />
+          <DurationInput key={`w-${mode}`} id="warning" label="Warning window" seconds={t.w} allowed={units} onChange={(v) => setT((s) => ({ ...s, w: v }))} />
+          <DurationInput key={`g-${mode}`} id="grace" label="Grace period" seconds={t.g} allowed={units} onChange={(v) => setT((s) => ({ ...s, g: v }))} />
+          <DurationInput key={`c-${mode}`} id="challenge" label="Final challenge period" seconds={t.c} allowed={units} onChange={(v) => setT((s) => ({ ...s, c: v }))} />
         </div>
-        {errors.length > 0 && <div className="mt-4"><Notice variant="destructive"><ul className="ml-4 list-disc">{errors.map((e) => <li key={e}>{e}</li>)}</ul></Notice></div>}
-        <div className="mt-6"><Button disabled={!canCreate} onClick={create}>Review and create vault</Button></div>
+        {!valid && <div className="mt-4"><Notice variant="destructive">All timings must be &gt; 0 and Warning window must be shorter than Check-in interval.</Notice></div>}
+        {error && <div className="mt-4"><Notice variant="destructive">{error}</Notice></div>}
+        <div className="mt-6">
+          <Button disabled={!canCreate} onClick={() => void create()}>{busy ? "Confirming in MetaMask…" : "Create vault"}</Button>
+        </div>
       </Section>
-      {tx.dialog}
     </div>
   );
 }
