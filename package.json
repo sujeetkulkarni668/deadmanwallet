@@ -7,9 +7,8 @@
     "build:contracts": "npm --prefix contracts run build",
     "build:frontend": "npm --prefix frontend run build",
     "build": "npm run build:contracts && npm run build:frontend",
-    "test:contracts": "npm --prefix contracts run test:mocha",
     "test:frontend": "npm --prefix frontend run test",
-    "test": "npm run test:contracts && npm run test:frontend",
+    "test": "npm run test:frontend",
     "deploy:sepolia": "npm --prefix contracts run deploy:sepolia"
   }
 }

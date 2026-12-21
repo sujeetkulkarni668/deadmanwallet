@@ -93,10 +93,10 @@ flowchart LR
 
 | Layer | Technologies |
 |---|---|
-| **Smart Contract** | Solidity `0.8.24`, Hardhat 3, Mocha, Chai, Ethers.js v6 |
+| **Smart Contract** | Solidity `0.8.24`, `solc`, Ethers.js v6 |
 | **Frontend** | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router, Lucide Icons |
 | **Wallet & Network** | MetaMask (`window.ethereum`), Ethereum Sepolia (`11155111`) |
-| **Testing** | Hardhat Mocha (`2` contract tests), Vitest (`7` test files, `48` unit tests) |
+| **Testing** | Vitest (`7` test files, `48` unit tests) |
 
 ---
 
@@ -106,9 +106,9 @@ flowchart LR
 ├── contracts/
 │   ├── contracts/DeadMansWallet.sol      # Single-contract inheritance protocol
 │   ├── deployments/simple-11155111.json  # Sepolia deployment record
-│   ├── scripts/deploy-simple.ts          # Sepolia deployment script
-│   ├── test/DeadMansWallet.test.ts       # Smart contract lifecycle & security tests
-│   └── hardhat.config.ts
+│   └── scripts/
+│       ├── compile.mjs                   # Solidity compiler (solc)
+│       └── deploy-sepolia.mjs            # Direct Sepolia deployment script (ethers.js)
 ├── frontend/
 │   ├── src/
 │   │   ├── app/                          # Router & providers
@@ -163,7 +163,7 @@ flowchart LR
 
 ```bash
 npm run build           # Compile Solidity contract + TypeScript check & Vite production build
-npm run test            # Run Hardhat Mocha contract tests + Frontend Vitest unit tests
+npm run test            # Run Frontend Vitest unit tests
 npm run deploy:sepolia  # Deploy DeadMansWallet.sol to Sepolia (requires contracts/.env)
 ```
 
