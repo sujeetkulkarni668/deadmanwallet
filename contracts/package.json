@@ -16,9 +16,7 @@
     "test:mocha": "hardhat test mocha",
     "size": "node scripts/check-size.mjs",
     "test:static": "node --test scripts/static-checks.test.mjs",
-    "deploy:local": "hardhat run scripts/deploy.ts",
-    "deploy:sepolia": "hardhat run scripts/deploy.ts --network sepolia",
-    "verify:local": "hardhat run scripts/verify-deployment.ts",
+    "deploy:sepolia": "hardhat run scripts/deploy-simple.ts --network sepolia",
     "verify:sepolia": "hardhat run scripts/verify-deployment.ts --network sepolia",
     "export-abis": "node scripts/export-abis.mjs",
     "check-abi": "node scripts/check-abi-sync.mjs"

@@ -14,7 +14,6 @@
     "test": "npm run test:contracts && npm run test:backend && npm run test:frontend",
     "sync:abi": "node scripts/sync-shared.mjs",
     "check:abi": "node scripts/sync-shared.mjs --check && npm --prefix contracts run check-abi",
-    "deploy:local": "npm --prefix contracts run deploy:local",
     "deploy:sepolia": "npm --prefix contracts run deploy:sepolia"
   }
 }

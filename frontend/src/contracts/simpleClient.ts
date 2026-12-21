@@ -1,5 +1,5 @@
-import { Contract, Interface, JsonRpcProvider, type ContractRunner, type Provider } from "ethers";
-import { CHAIN_ID, CONTRACT_ADDRESS, RPC_URL } from "./config";
+import { Contract, Interface, JsonRpcProvider, type ContractRunner, type Log, type Provider } from "ethers";
+import { CHAIN_ID, CONTRACT_ADDRESS, DEPLOY_BLOCK, RPC_URL } from "./config";
 import { DEAD_MANS_WALLET_ABI } from "./simpleAbi";
 
 export interface SimpleVault {
@@ -39,8 +39,9 @@ export function getReadProvider(walletProvider?: Provider | null): Provider | nu
   return walletProvider ?? null;
 }
 
-interface TxResp {
-  wait(c?: number): Promise<{ logs: { topics: readonly string[]; data: string }[] }>;
+export interface TxResp {
+  hash: string;
+  wait(c?: number): Promise<{ hash: string; logs: { topics: readonly string[]; data: string }[] }>;
 }
 
 export interface DeadMansWalletContract {
@@ -110,8 +111,14 @@ export async function fetchVault(provider: Provider, vaultId: bigint): Promise<S
 export async function fetchVaultEvents(provider: Provider, vaultId: bigint): Promise<SimpleEvent[]> {
   const iface = new Interface(DEAD_MANS_WALLET_ABI);
   const head = await provider.getBlockNumber();
-  const fromBlock = Math.max(0, head - 5000);
-  const logs = await provider.getLogs({ address: CONTRACT_ADDRESS, fromBlock, toBlock: head });
+  // Query up to the most recent 100 blocks in 10-block chunks so Alchemy Free tier eth_getLogs never errors.
+  const floor = Math.max(DEPLOY_BLOCK, head - 99);
+  const chunks: Promise<Log[]>[] = [];
+  for (let from = floor; from <= head; from += 10) {
+    const to = Math.min(from + 9, head);
+    chunks.push(provider.getLogs({ address: CONTRACT_ADDRESS, fromBlock: from, toBlock: to }).catch(() => []));
+  }
+  const logs = (await Promise.all(chunks)).flat();
   const out: SimpleEvent[] = [];
   for (const log of logs) {
     try {

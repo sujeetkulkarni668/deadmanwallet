@@ -98,25 +98,18 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: toBeHex(CHAIN_ID) }] });
     } catch (err) {
       const code = (err as { code?: number }).code;
-      if (code === 4902 && (CHAIN_ID === 11155111 || CHAIN_ID === 31337)) {
+      if (code === 4902 && CHAIN_ID === 11155111) {
         try {
           await eth.request({
             method: "wallet_addEthereumChain",
             params: [
-              CHAIN_ID === 11155111
-                ? {
-                    chainId: toBeHex(CHAIN_ID),
-                    chainName: "Ethereum Sepolia",
-                    nativeCurrency: { name: "Sepolia ETH", symbol: "ETH", decimals: 18 },
-                    rpcUrls: [RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com"],
-                    blockExplorerUrls: [EXPLORER_URL],
-                  }
-                : {
-                    chainId: toBeHex(CHAIN_ID),
-                    chainName: "Local (Hardhat)",
-                    nativeCurrency: { name: "Hardhat ETH", symbol: "ETH", decimals: 18 },
-                    rpcUrls: [RPC_URL || "http://127.0.0.1:8545"],
-                  },
+              {
+                chainId: toBeHex(CHAIN_ID),
+                chainName: "Ethereum Sepolia",
+                nativeCurrency: { name: "Sepolia ETH", symbol: "ETH", decimals: 18 },
+                rpcUrls: [RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com"],
+                blockExplorerUrls: [EXPLORER_URL],
+              },
             ],
           });
           return;

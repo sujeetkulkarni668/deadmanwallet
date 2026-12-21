@@ -35,7 +35,7 @@ export default function MyVault() {
   });
 
   const [busy, setBusy] = useState(false);
-  const [txMsg, setTxMsg] = useState<{ kind: "info" | "destructive"; text: string } | null>(null);
+  const [txMsg, setTxMsg] = useState<{ kind: "info" | "destructive"; text: string; hash?: string } | null>(null);
   const [ethIn, setEthIn] = useState("");
   const [ethOut, setEthOut] = useState("");
 
@@ -85,16 +85,17 @@ export default function MyVault() {
     beneficiaryCount: v.beneficiaries.length,
   });
 
-  const runTx = async (label: string, fn: () => Promise<{ wait: (c?: number) => Promise<unknown> }>, onDone?: () => void) => {
+  const runTx = async (label: string, fn: () => Promise<{ hash: string; wait: (c?: number) => Promise<unknown> }>, onDone?: () => void) => {
     setTxMsg(null);
     setBusy(true);
     try {
       const tx = await fn();
+      setTxMsg({ kind: "info", text: `${label} submitted to MetaMask. Waiting for Sepolia confirmation…`, hash: tx.hash });
       await tx.wait(1);
       onDone?.();
       await qc.invalidateQueries({ queryKey: ["simple-vault", id] });
       await qc.invalidateQueries({ queryKey: ["simple-events", id] });
-      setTxMsg({ kind: "info", text: `${label} confirmed on-chain.` });
+      setTxMsg({ kind: "info", text: `${label} confirmed on Sepolia.`, hash: tx.hash });
     } catch (err) {
       setTxMsg({ kind: "destructive", text: describeError(err) });
     } finally {
@@ -126,7 +127,14 @@ export default function MyVault() {
         actions={<StageBadge stage={v.stage} severity={stageInfo.severity} />}
       />
 
-      {txMsg && <Notice variant={txMsg.kind}>{txMsg.text}</Notice>}
+      {txMsg && (
+        <Notice variant={txMsg.kind}>
+          <span className="flex flex-wrap items-center gap-2">
+            <span>{txMsg.text}</span>
+            {txMsg.hash && <TxLink hash={txMsg.hash} />}
+          </span>
+        </Notice>
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="ETH balance" value={`${formatUnitsStr(v.ethBalance, 18)} ETH`} />

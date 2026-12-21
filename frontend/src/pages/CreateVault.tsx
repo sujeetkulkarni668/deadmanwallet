@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Interface } from "ethers";
 import { Button } from "@/components/ui/button";
-import { Notice, PageHeader, Section } from "@/components/common/parts";
+import { Notice, PageHeader, Section, TxLink } from "@/components/common/parts";
 import { DurationInput, type Unit } from "@/components/common/DurationInput";
 import { CONTRACT_ADDRESS } from "@/contracts/config";
 import { DEAD_MANS_WALLET_ABI } from "@/contracts/simpleAbi";
@@ -22,6 +22,7 @@ export default function CreateVault() {
   const [mode, setMode] = useState<"PRODUCTION" | "TEST">("PRODUCTION");
   const [t, setT] = useState({ ...DEFAULTS.PRODUCTION });
   const [busy, setBusy] = useState(false);
+  const [pendingHash, setPendingHash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const switchMode = (next: "PRODUCTION" | "TEST") => {
@@ -35,11 +36,13 @@ export default function CreateVault() {
 
   const create = async () => {
     setError(null);
+    setPendingHash(null);
     setBusy(true);
     try {
       const signer = await wallet.getSigner();
       const c = walletContract(signer);
       const tx = await c.createVault(BigInt(t.i), BigInt(t.w), BigInt(t.g), BigInt(t.c));
+      setPendingHash(tx.hash);
       const rcpt = await tx.wait(1);
       const iface = new Interface(DEAD_MANS_WALLET_ABI);
       for (const log of rcpt.logs) {
@@ -87,6 +90,7 @@ export default function CreateVault() {
           <DurationInput key={`c-${mode}`} id="challenge" label="Final challenge period" seconds={t.c} allowed={units} onChange={(v) => setT((s) => ({ ...s, c: v }))} />
         </div>
         {!valid && <div className="mt-4"><Notice variant="destructive">All timings must be &gt; 0 and Warning window must be shorter than Check-in interval.</Notice></div>}
+        {pendingHash && <div className="mt-4"><Notice variant="info">Transaction submitted. Waiting for Sepolia confirmation… <TxLink hash={pendingHash} /></Notice></div>}
         {error && <div className="mt-4"><Notice variant="destructive">{error}</Notice></div>}
         <div className="mt-6">
           <Button disabled={!canCreate} onClick={() => void create()}>{busy ? "Confirming in MetaMask…" : "Create vault"}</Button>
