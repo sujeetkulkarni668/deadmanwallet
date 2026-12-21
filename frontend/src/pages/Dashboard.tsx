@@ -15,6 +15,7 @@ import { useWallet } from "@/wallet/WalletContext";
 function VaultCard({ vaultId }: { vaultId: bigint }) {
   const { browserProvider } = useWallet();
   const provider = getReadProvider(browserProvider);
+  const now = useNow();
   const q = useQuery({
     queryKey: ["simple-vault", vaultId.toString()],
     enabled: Boolean(provider && CONTRACT_ADDRESS),
@@ -26,7 +27,6 @@ function VaultCard({ vaultId }: { vaultId: bigint }) {
   if (q.isError || !q.data) return <ErrorBlock message={describeError(q.error)} onRetry={() => void q.refetch()} />;
 
   const v = q.data;
-  const now = useNow();
   const deadline = v.lastCheckIn + v.checkInInterval;
   const remaining = deadline - now;
   const info = describeStage({

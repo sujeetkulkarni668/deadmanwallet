@@ -25,6 +25,7 @@ function ClaimCard({
 }) {
   const { browserProvider, wrongNetwork } = useWallet();
   const provider = getReadProvider(browserProvider);
+  const now = useNow();
 
   const q = useQuery({
     queryKey: ["claim-vault", vaultId.toString(), beneficiary],
@@ -48,7 +49,6 @@ function ClaimCard({
 
   const { vault: v, claimed, claimable, claimedTxHash } = q.data;
   const entry = v.beneficiaries.find((b) => sameAddress(b.address, beneficiary));
-  const now = useNow();
   const t = timelineOf(v);
   const untilClaimable = t.graceEnd - now;
 

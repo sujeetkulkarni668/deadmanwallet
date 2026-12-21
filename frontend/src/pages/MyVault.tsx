@@ -44,6 +44,7 @@ export default function MyVault() {
   const [ethOut, setEthOut] = useState("");
   const [benRows, setBenRows] = useState<{ name: string; address: string; percent: string }[]>([]);
   const [dirtyBen, setDirtyBen] = useState(false);
+  const now = useNow();
 
   const v = q.data;
 
@@ -56,7 +57,6 @@ export default function MyVault() {
   if (q.isPending) return <LoadingBlock label="Reading vault from Sepolia…" />;
   if (q.isError || !v) return <ErrorBlock message={describeError(q.error)} onRetry={() => void q.refetch()} />;
 
-  const now = useNow();
   const deadline = v.lastCheckIn + v.checkInInterval;
   const remaining = deadline - now;
   const isOwner = Boolean(wallet.address && sameAddress(wallet.address, v.owner));
@@ -202,7 +202,7 @@ export default function MyVault() {
             <div className="space-y-2">
               <Label htmlFor="dep-eth">Deposit ETH</Label>
               <Input id="dep-eth" placeholder="0.01" value={ethIn} onChange={(e) => setEthIn(e.target.value)} />
-              <Button disabled={busy || !ethIn || Number(ethIn) <= 0} onClick={() => void runTx("Deposit ETH", "funds", async () => walletContract(await wallet.getSigner()).deposit(vaultId, { value: parseEther(ethIn) }), () => setEthIn(""))}>
+              <Button disabled={busy || !ethIn.trim() || Number(ethIn) <= 0} onClick={() => void runTx("Deposit ETH", "funds", async () => walletContract(await wallet.getSigner()).deposit(vaultId, { value: parseEther(ethIn.trim()) }), () => setEthIn(""))}>
                 Deposit ETH
               </Button>
             </div>
@@ -210,7 +210,7 @@ export default function MyVault() {
               <div className="space-y-2">
                 <Label htmlFor="wd-eth">Withdraw ETH (Owner)</Label>
                 <Input id="wd-eth" placeholder="0.01" value={ethOut} onChange={(e) => setEthOut(e.target.value)} />
-                <Button variant="outline" disabled={busy || !ethOut || Number(ethOut) <= 0} onClick={() => void runTx("Withdraw ETH", "funds", async () => walletContract(await wallet.getSigner()).withdraw(vaultId, parseEther(ethOut)), () => setEthOut(""))}>
+                <Button variant="outline" disabled={busy || !ethOut.trim() || Number(ethOut) <= 0} onClick={() => void runTx("Withdraw ETH", "funds", async () => walletContract(await wallet.getSigner()).withdraw(vaultId, parseEther(ethOut.trim())), () => setEthOut(""))}>
                   Withdraw ETH
                 </Button>
               </div>
